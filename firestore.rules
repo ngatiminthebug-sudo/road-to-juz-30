@@ -80,13 +80,28 @@ service cloud.firestore {
     match /baselines/{baselineId} {
       allow read: if superAdmin() || teacher() || ownsStudentRecord();
       allow create: if validBaselineCreate();
-      allow update: if superAdmin()
-        || (teacher()
-          && request.resource.data.studentId == resource.data.studentId
-          && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["ranges"]));
-      allow delete: if superAdmin();
+      // Baseline snapshots are immutable; verification attempts live separately.
+      allow update, delete: if false;
+    }
+
+    match /baseline_verifications/{verificationId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow create: if canManageTeaching()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.baselineId is string
+        && exists(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId))
+        && get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.studentId == request.resource.data.studentId
+        && request.resource.data.rangeIndex is int
+        && request.resource.data.rangeIndex >= 0
+        && request.resource.data.score is number
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 100
+        && request.resource.data.grade is string
+        && request.resource.data.passed is bool
+        && request.resource.data.passed == (request.resource.data.score >= 80)
+        && request.resource.data.activityId is string
+        && request.resource.data.date is string;
+      allow update, delete: if false;
     }
 
     match /attendance/{recordId} {
