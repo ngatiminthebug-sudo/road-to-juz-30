@@ -1,19 +1,94 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function superAdmin() {
+      return signedIn() && request.auth.uid == "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
     }
-
-    function isSuperAdmin() {
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function hasProfile() {
       return signedIn()
-        && request.auth.uid == "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function teacher() {
+      return hasProfile() && profile().role == "pengajar" && profile().active == true;
+    }
+    function student() {
+      return hasProfile() && profile().role == "santri" && profile().active == true
+        && profile().studentId is string;
+    }
+    function canManageTeaching() { return superAdmin() || teacher(); }
+    function ownsStudentRecord() {
+      return student() && resource.data.studentId == profile().studentId;
     }
 
-    // Until role-based access is implemented and tested, keep all existing
-    // collections restricted to the known administrator account.
+    // Role records are provisioned by Super Admin only. Users can read their
+    // own role profile; no user can promote themselves.
+    match /users/{uid} {
+      allow read: if superAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update, delete: if superAdmin();
+    }
+
+    match /students/{studentId} {
+      allow read: if superAdmin() || teacher()
+        || (student() && profile().studentId == studentId);
+      allow create, update, delete: if superAdmin() || teacher();
+    }
+
+    match /activities/{activityId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow create: if canManageTeaching()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.studentId is string;
+      allow update, delete: if superAdmin();
+    }
+
+    match /baselines/{baselineId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow create: if canManageTeaching()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.studentId is string;
+      allow update: if canManageTeaching();
+      allow delete: if superAdmin();
+    }
+
+    match /attendance/{recordId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow create, update: if canManageTeaching();
+      allow delete: if superAdmin();
+    }
+
+    match /groups/{groupId} {
+      allow read: if superAdmin() || teacher();
+      allow write: if superAdmin() || teacher();
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if superAdmin() || teacher() || student();
+      allow write: if superAdmin() || teacher();
+    }
+
+    match /targets/{targetId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow write: if superAdmin() || teacher();
+    }
+
+    match /murajaah/{recordId} {
+      allow read: if superAdmin() || teacher() || ownsStudentRecord();
+      allow create: if canManageTeaching();
+      allow update, delete: if superAdmin();
+    }
+
+    match /certificates/{certificateId} {
+      allow read: if signedIn();
+      allow write: if superAdmin();
+    }
+
+    // Deny access to all collections not explicitly listed above.
     match /{document=**} {
-      allow read, write: if isSuperAdmin();
+      allow read, write: if superAdmin();
     }
   }
 }
