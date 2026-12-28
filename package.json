@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/app-script-syntax.test.mjs tests/assessment.test.mjs tests/baseline-verification.test.mjs tests/roles.test.mjs tests/scoring.test.mjs tests/student-identity.test.mjs",
+    "test": "node --test tests/app-script-syntax.test.mjs tests/assessment.test.mjs tests/baseline-verification.test.mjs tests/quran-data.test.mjs tests/roles.test.mjs tests/scoring.test.mjs tests/student-identity.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestore.rules.test.mjs\""
   },
   "devDependencies": {
