@@ -76,7 +76,7 @@ const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let currentUser=null,students=[],activities=[],baselines=[];
+let currentUser=null,students=[],activities=[],baselines=[],pendingBaselineVerification=null;
 const today=new Date().toISOString().slice(0,10);$("date").value=today;$("baselineDate").value=today;$("today").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 function msg(id,text,cls="muted"){ $(id).textContent=text;$(id).className=cls; }
 $("loginBtn").onclick=async()=>{try{msg("loginMsg","Sedang masuk…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);msg("loginMsg","Login berhasil","success")}catch(e){msg("loginMsg",friendly(e),"error")}};
@@ -109,7 +109,27 @@ function addBaselineRange(){
 }
 $("addBaselineRange").onclick=addBaselineRange;addBaselineRange();
 $("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const ranges=[...document.querySelectorAll(".baseline-range")].map(r=>({surah:r.querySelector(".b-surah").value.trim(),start:Number(r.querySelector(".b-start").value),end:Number(r.querySelector(".b-end").value)}));if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID")+"|"+r.start+"|"+r.end)).size!==ranges.length)throw Error("Rentang hafalan awal yang sama tidak boleh dimasukkan dua kali.");const st=students.find(s=>s.id===sid);await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:$("baselineDate").value,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
-function renderBaselineHistory(){const rows=baselines;$("baselineHistory").innerHTML=rows.length?`<table><thead><tr><th>Tanggal</th><th>Santri</th><th>Rentang & nilai</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${rows.map(b=>`<tr><td>${esc(b.date)}</td><td>${esc(b.studentName)}</td><td>${(b.ranges||[]).map(r=>`${esc(r.surah)} ${r.start}–${r.end} · ${r.score}/100 · ${esc(r.grade)}`).join("<br>")}</td><td><span class="pill yellow">${b.status==="verified"?"Terverifikasi":"Belum diverifikasi"}</span></td><td>${esc(b.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Belum ada baseline yang dicatat.</p>';}
+function renderBaselineHistory(){
+ const rows=baselines;
+ $("baselineHistory").innerHTML=rows.length?`<div class="list">${rows.map(b=>`<div class="card"><b>${esc(b.studentName)} · ${esc(b.date)}</b><div class="muted">${esc(b.notes||"Tanpa catatan")}</div>${(b.ranges||[]).map((r,i)=>`<div class="person" style="margin-top:8px"><div><strong>${esc(r.surah)} ${r.start}–${r.end}</strong><span class="pill ${r.status==="verified"?"":"yellow"}">${r.status==="verified"?"Terverifikasi":"Belum diverifikasi"}</span>${r.score!=null?`<div class="muted">Nilai ${r.score}/100 · ${esc(r.grade||"")}</div>`:""}</div>${r.status==="verified"?"":`<button data-verify-baseline="${esc(b.id)}" data-verify-index="${i}">Verifikasi rentang</button>`}</div>`).join("")}</div>`).join("")}</div>`:'<p class="muted">Belum ada baseline yang dicatat.</p>';
+ document.querySelectorAll("[data-verify-baseline]").forEach(button=>button.onclick=()=>startBaselineVerification(button.dataset.verifyBaseline,Number(button.dataset.verifyIndex)));
+}
+function startBaselineVerification(id,index){
+ const baseline=baselines.find(item=>item.id===id),range=baseline?.ranges?.[index];
+ if(!baseline||!range)return;
+ pendingBaselineVerification={id,index};
+ $("student").value=baseline.studentId;
+ $("kind").value="new";$("kind").dispatchEvent(new Event("change"));
+ $("ranges").innerHTML="";
+ addRange();
+ const card=document.querySelector(".range");
+ card.querySelector(".surah").value=range.surah;
+ card.querySelector(".start").value=range.start;
+ card.querySelector(".end").value=range.end;
+ $("notes").value="Verifikasi hafalan awal.";
+ tab("entry");
+ msg("entryMsg","Mode verifikasi hafalan awal: nilai rentang ini akan dicatat sebagai percobaan baru.","muted");
+}
 
 const ASSESSMENT_FIELDS=[
   ["kelancaran","Kelancaran hafalan"],["makhraj","Makhraj"],["sifat","Sifat huruf"],
@@ -159,7 +179,8 @@ $("saveActivity").onclick=async()=>{try{
  if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID"))).size>1)throw Error("Satu sesi hanya boleh memuat satu surah. Pisahkan setoran untuk surah lain.");
  if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");
  const st=students.find(s=>s.id===sid);
- await addDoc(collection(db,"activities"),{studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});
+ const activityRef=await addDoc(collection(db,"activities"),{studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});
+ if(pendingBaselineVerification){const baseline=baselines.find(item=>item.id===pendingBaselineVerification.id);const updatedRanges=[...(baseline?.ranges||[])];const verifiedRange=updatedRanges[pendingBaselineVerification.index];if(verifiedRange){updatedRanges[pendingBaselineVerification.index]={...verifiedRange,status:ranges[0].passed===true?"verified":"unverified",score:ranges[0].score,grade:ranges[0].grade,verificationActivityId:activityRef.id,verifiedAt:ranges[0].passed===true?new Date().toISOString():null};await setDoc(doc(db,"baselines",pendingBaselineVerification.id),{ranges:updatedRanges},{merge:true});}pendingBaselineVerification=null;}
  $("notes").value="";$("ranges").innerHTML="";addRange();msg("entryMsg","Aktivitas berhasil disimpan.","success");await refresh();
 }catch(e){msg("entryMsg",friendly(e),"error")}};
 $("refreshHistory").onclick=refresh;$("historyFilter").onchange=renderHistory;
