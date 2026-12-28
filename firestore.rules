@@ -111,36 +111,25 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Future modules remain closed until their data model and ownership
+    // constraints are implemented and covered by dedicated emulator tests.
     match /attendance/{recordId} {
-      allow read: if superAdmin() || teacher() || ownsStudentRecord();
-      allow create, update: if canManageTeaching();
-      allow delete: if superAdmin();
+      allow read, write: if false;
     }
-
     match /groups/{groupId} {
-      allow read: if superAdmin() || teacher();
-      allow write: if superAdmin() || teacher();
+      allow read, write: if false;
     }
-
     match /schedules/{scheduleId} {
-      allow read: if superAdmin() || teacher() || student();
-      allow write: if superAdmin() || teacher();
+      allow read, write: if false;
     }
-
     match /targets/{targetId} {
-      allow read: if superAdmin() || teacher() || ownsStudentRecord();
-      allow write: if superAdmin() || teacher();
+      allow read, write: if false;
     }
-
     match /murajaah/{recordId} {
-      allow read: if superAdmin() || teacher() || ownsStudentRecord();
-      allow create: if canManageTeaching();
-      allow update, delete: if superAdmin();
+      allow read, write: if false;
     }
-
     match /certificates/{certificateId} {
-      allow read: if signedIn();
-      allow write: if superAdmin();
+      allow read, write: if false;
     }
 
     // Deny access to all collections not explicitly listed above. Super Admin
