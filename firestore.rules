@@ -93,6 +93,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.studentId == request.resource.data.studentId
         && request.resource.data.rangeIndex is int
         && request.resource.data.rangeIndex >= 0
+        && request.resource.data.rangeIndex < get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.ranges.size()
+        && request.resource.data.surah == get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.ranges[request.resource.data.rangeIndex].surah
+        && request.resource.data.start == get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.ranges[request.resource.data.rangeIndex].start
+        && request.resource.data.end == get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.ranges[request.resource.data.rangeIndex].end
         && request.resource.data.score is number
         && request.resource.data.score >= 0
         && request.resource.data.score <= 100
@@ -100,6 +104,9 @@ service cloud.firestore {
         && request.resource.data.passed is bool
         && request.resource.data.passed == (request.resource.data.score >= 80)
         && request.resource.data.activityId is string
+        && getAfter(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.studentId == request.resource.data.studentId
+        && getAfter(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.kind == "new"
         && request.resource.data.date is string;
       allow update, delete: if false;
     }
