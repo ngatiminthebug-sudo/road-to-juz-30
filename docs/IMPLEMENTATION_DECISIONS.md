@@ -18,6 +18,9 @@
 - Initial memorization is stored as separate ranges with independent verification status. Unverified ranges do not count as passed.
 - Do not infer coverage across gaps between ranges.
 
+
+- Initial memorization verification is per range, not per baseline document. Each range is assessed as a new attempt using the standard scoring form; only a passing score (>=80) marks that range verified. A failed attempt remains unverified and is retained in activity history.
+
 ### Security and rollout
 - The existing v2 app is the production baseline and must not be overwritten during development.
 - Firebase role authorization must be enforced by Firestore Security Rules, not only by client-side UI.
