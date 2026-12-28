@@ -1,10 +1,10 @@
-name: Deploy isolated demo preview
+name: Deploy isolated dropdown staging
 on:
   push:
     branches:
       - development/v3-spec-alignment
     paths:
-      - preview.html
+      - staging/dropdown/**
       - .github/workflows/preview-pages.yml
   workflow_dispatch:
 permissions:
@@ -21,18 +21,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout development branch
         uses: actions/checkout@v4
+      - name: Checkout current production files
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: production
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Prepare isolated preview
+      - name: Prepare production-preserving staging artifact
         run: |
-          mkdir -p _site
-          cp preview.html _site/index.html
-      - name: Upload preview artifact
+          mkdir -p _site/staging/dropdown
+          cp production/index.html production/icon.svg production/manifest.webmanifest production/sw.js _site/
+          cp staging/dropdown/index.html staging/dropdown/quran-data.js _site/staging/dropdown/
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - name: Deploy preview
+      - name: Deploy staging alongside unchanged production files
         id: deployment
         uses: actions/deploy-pages@v4
