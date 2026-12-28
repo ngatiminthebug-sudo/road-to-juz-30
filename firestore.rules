@@ -25,14 +25,25 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/students/$(studentId))
         && get(/databases/$(database)/documents/students/$(studentId)).data.active == true;
     }
+    function validRanges(ranges) {
+      return ranges is list && ranges.size() > 0
+        && ranges.size() <= 100
+        && ranges[0].surah is string
+        && ranges[0].surah.size() > 0
+        && ranges.all(r,
+          r.surah is string && r.surah.size() > 0
+          && r.surah == ranges[0].surah
+          && r.start is int && r.end is int
+          && r.start >= 1 && r.end >= r.start
+        );
+    }
     function validActivityCreate() {
       return canManageTeaching()
         && request.resource.data.createdBy == request.auth.uid
         && validStudentId(request.resource.data.studentId)
         && request.resource.data.kind in ["new", "murajaah"]
         && request.resource.data.date is string
-        && request.resource.data.ranges is list
-        && request.resource.data.ranges.size() > 0;
+        && validRanges(request.resource.data.ranges);
     }
     function validBaselineCreate() {
       return canManageTeaching()
