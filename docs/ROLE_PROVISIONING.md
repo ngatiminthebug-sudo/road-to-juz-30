@@ -30,5 +30,5 @@ Student:
 - Set `active: false` to disable an account without deleting its history.
 - Role profiles are not self-editable. Firestore Rules reject self-promotion.
 - Teacher sign-in is enabled in the current admin/teacher interface.
-- Student sign-in is recognized but the student portal is not yet implemented; do not provision student access as production-ready until that portal and its query constraints are tested.
+- A read-only student portal is implemented in the development branch. It must be tested with a real provisioned student account before production rollout.
 - Firestore Rules in this branch are a draft. Do not deploy them to production until tested in the Firebase Emulator against admin, teacher, student, and unauthenticated cases.
