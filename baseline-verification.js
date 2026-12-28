@@ -20,7 +20,7 @@ export function createBaselineVerificationRecord({
   if (typeof studentId !== "string" || !studentId) throw new TypeError("ID santri wajib diisi.");
   if (!Number.isInteger(rangeIndex) || rangeIndex < 0) throw new TypeError("Indeks rentang tidak valid.");
   if (typeof actorUid !== "string" || !actorUid) throw new TypeError("ID penilai wajib diisi.");
-  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) {
     throw new TypeError("Tanggal verifikasi tidak valid.");
   }
   const normalizedRange = normalizeRangeKey(range);
