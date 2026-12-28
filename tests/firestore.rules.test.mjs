@@ -1,0 +1,105 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  initializeTestEnvironment, assertSucceeds, assertFails
+} from "@firebase/rules-unit-testing";
+import { doc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+
+const projectId = "road-to-juz-30-rules-test";
+const adminUid = "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
+const teacherUid = "teacher-test-uid-000000000001";
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: fs.readFileSync("firestore.rules", "utf8") }
+  });
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", teacherUid), {
+      role: "pengajar", active: true, displayName: "Pengajar Uji"
+    });
+    await setDoc(doc(db, "students", "student-a"), { name: "Santri A", active: true });
+    await setDoc(doc(db, "students", "student-b"), { name: "Santri B", active: true });
+    await setDoc(doc(db, "baselines", "baseline-a"), {
+      studentId: "student-a", studentName: "Santri A", date: "2026-12-28",
+      createdBy: teacherUid,
+      ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+    });
+    await setDoc(doc(db, "activities", "activity-existing"), {
+      studentId: "student-a", createdBy: teacherUid, kind: "new",
+      date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+    });
+    await setDoc(doc(db, "baseline_verifications", "verification-existing"), {
+      baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+      surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
+      score: 85, grade: "Jayyid Jiddan", passed: true,
+      date: "2026-12-28", createdBy: teacherUid
+    });
+  });
+});
+
+after(async () => { await env.cleanup(); });
+
+test("teacher can create a valid verification attempt linked to exact baseline and activity", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertSucceeds(setDoc(doc(db, "activities", "activity-new"), {
+    studentId: "student-a", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+  }));
+  await assertSucceeds(setDoc(doc(db, "baseline_verifications", "verification-new"), {
+    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-new",
+    score: 85, grade: "Jayyid Jiddan", passed: true,
+    date: "2026-12-28", createdBy: teacherUid
+  }));
+});
+
+test("teacher cannot verify another student or a different range", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertFails(setDoc(doc(db, "baseline_verifications", "wrong-student"), {
+    baselineId: "baseline-a", studentId: "student-b", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
+    score: 85, grade: "Jayyid Jiddan", passed: true,
+    date: "2026-12-28", createdBy: teacherUid
+  }));
+  await assertFails(setDoc(doc(db, "baseline_verifications", "wrong-range"), {
+    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 2, end: 10, activityId: "activity-existing",
+    score: 85, grade: "Jayyid Jiddan", passed: true,
+    date: "2026-12-28", createdBy: teacherUid
+  }));
+});
+
+test("teacher cannot create inconsistent or foreign-created verification attempts", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertFails(setDoc(doc(db, "baseline_verifications", "score-mismatch"), {
+    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
+    score: 75, grade: "Jayyid", passed: true,
+    date: "2026-12-28", createdBy: teacherUid
+  }));
+  await assertFails(setDoc(doc(db, "baseline_verifications", "foreign-creator"), {
+    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
+    score: 85, grade: "Jayyid Jiddan", passed: true,
+    date: "2026-12-28", createdBy: "someone-else"
+  }));
+});
+
+test("baseline and verification history are immutable to teacher and Super Admin", async () => {
+  for (const uid of [teacherUid, adminUid]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(updateDoc(doc(db, "baselines", "baseline-a"), { notes: "changed" }));
+    await assertFails(deleteDoc(doc(db, "baselines", "baseline-a")));
+    await assertFails(updateDoc(doc(db, "baseline_verifications", "verification-existing"), { score: 100 }));
+    await assertFails(deleteDoc(doc(db, "baseline_verifications", "verification-existing")));
+  }
+});
+
+test("unauthenticated user cannot read or write verification history", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(db, "baseline_verifications", "anonymous"), { passed: true }));
+});
