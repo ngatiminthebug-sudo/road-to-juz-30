@@ -28,6 +28,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="row" style="margin-top:15px"><button id="loginBtn">Masuk</button><button class="secondary" id="resetBtn">Reset kata sandi</button></div>
 <p id="loginMsg" class="muted"></p>
 </section>
+<section id="studentApp" class="hidden">
+<div class="row" style="justify-content:space-between"><div><h1>Progres Hafalan Saya</h1><div class="muted" id="studentWelcome"></div></div><button class="secondary" id="studentLogoutBtn">Keluar</button></div>
+<div class="stats"><div class="stat"><span class="muted">Aktivitas</span><b id="myActivityCount">0</b></div><div class="stat"><span class="muted">Rentang terverifikasi</span><b id="myVerifiedCount">0</b></div><div class="stat"><span class="muted">Baseline awal</span><b id="myBaselineCount">0</b></div></div>
+<section class="panel"><h2>Riwayat setoran dan murajaah</h2><div id="myHistory"></div></section>
+<section class="panel" style="margin-top:14px"><h2>Hafalan awal</h2><div id="myBaselines"></div></section>
+<p class="muted">Halaman ini hanya menampilkan data yang terhubung dengan akun Santri ini. Untuk koreksi data, hubungi Pengajar.</p>
+</section>
 <section id="app" class="hidden">
 <div class="row" style="justify-content:space-between"><div><h1>Dashboard</h1><div class="muted" id="today"></div></div><button class="secondary" id="logoutBtn">Keluar</button></div>
 <div class="stats"><div class="stat"><span class="muted">Jumlah santri</span><b id="studentCount">—</b></div><div class="stat"><span class="muted">Riwayat aktivitas</span><b id="activityCount">—</b></div><div class="stat"><span class="muted">Perlu murajaah</span><b id="dueCount">—</b></div></div>
@@ -85,7 +92,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, where, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { calculateAssessment } from "./assessment.js";
 import { validateSessionRanges } from "./scoring.js";
 import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
@@ -102,7 +109,7 @@ $("loginBtn").onclick=async()=>{try{msg("loginMsg","Sedang masuk…");await sign
 $("resetBtn").onclick=async()=>{try{if(!$("email").value.trim())throw Error("Masukkan email terlebih dahulu.");await sendPasswordResetEmail(auth,$("email").value.trim());msg("loginMsg","Email reset kata sandi telah dikirim.","success")}catch(e){msg("loginMsg",friendly(e),"error")}};
 $("logoutBtn").onclick=()=>signOut(auth);
 function friendly(e){return ({ "auth/invalid-credential":"Email atau kata sandi salah.","auth/too-many-requests":"Terlalu banyak percobaan. Coba lagi nanti.","permission-denied":"Akses ditolak oleh Security Rules Firebase."})[e.code]||e.message||"Terjadi kesalahan."}
-onAuthStateChanged(auth,async u=>{if(!u){currentUser=null;$("login").classList.remove("hidden");$("app").classList.add("hidden");$("userBadge").textContent="";return}
+onAuthStateChanged(auth,async u=>{if(!u){currentUser=null;$("login").classList.remove("hidden");$("app").classList.add("hidden");$("studentApp").classList.add("hidden");$("userBadge").textContent="";return}
 try{
  if(u.uid===ADMIN_UID){currentRole={uid:u.uid,role:ROLES.SUPER_ADMIN,active:true,studentId:null};}
  else{
@@ -110,15 +117,40 @@ try{
   if(!profileSnap.exists())throw Error("Profil role belum dibuat oleh Super Admin.");
   currentRole=normalizeRoleProfile(u.uid,profileSnap.data());
  }
- if(currentRole.role===ROLES.STUDENT)throw Error("Portal Santri belum tersedia. Akun sudah dikenali, tetapi akses aplikasi santri belum diaktifkan.");
+ if(currentRole.role===ROLES.STUDENT){
+  if(!currentRole.studentId)throw Error("Akun Santri belum terhubung ke data santri.");
+  currentUser=u;$("login").classList.add("hidden");$("app").classList.add("hidden");$("studentApp").classList.remove("hidden");
+  $("userBadge").textContent=(u.email||"Santri")+" · Santri";
+  await refreshStudentPortal(currentRole.studentId);return;
+ }
  if(![ROLES.SUPER_ADMIN,ROLES.TEACHER].includes(currentRole.role))throw Error("Role akun tidak memiliki akses.");
- currentUser=u;$("login").classList.add("hidden");$("app").classList.remove("hidden");
+ currentUser=u;$("login").classList.add("hidden");$("studentApp").classList.add("hidden");$("app").classList.remove("hidden");
  $("userBadge").textContent=(u.email||"Pengguna")+" · "+(currentRole.role===ROLES.SUPER_ADMIN?"Super Admin":"Pengajar");
  $("seedBtn").classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
  document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role)); document.querySelector('[data-tab="accounts"]').classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
  await refresh();
  }catch(e){currentRole=null;await signOut(auth);msg("loginMsg",friendly(e),"error");}
 });
+async function refreshStudentPortal(studentId){
+ const studentSnap=await getDoc(doc(db,"students",studentId));
+ if(!studentSnap.exists())throw Error("Data santri yang terhubung tidak ditemukan.");
+ const studentData=studentSnap.data();
+ const [activitySnap,baselineSnap,verificationSnap]=await Promise.all([
+  getDocs(query(collection(db,"activities"),where("studentId","==",studentId),orderBy("date","desc"))),
+  getDocs(query(collection(db,"baselines"),where("studentId","==",studentId),orderBy("date","desc"))),
+  getDocs(query(collection(db,"baseline_verifications"),where("studentId","==",studentId)))
+ ]);
+ const mineActivities=activitySnap.docs.map(d=>({id:d.id,...d.data()}));
+ const mineBaselines=baselineSnap.docs.map(d=>({id:d.id,...d.data()}));
+ const mineVerifications=verificationSnap.docs.map(d=>({id:d.id,...d.data()}));
+ $("studentWelcome").textContent=studentData.name+" · Data hafalan pribadi";
+ $("myActivityCount").textContent=mineActivities.length;
+ $("myBaselineCount").textContent=mineBaselines.length;
+ $("myVerifiedCount").textContent=mineVerifications.filter(v=>v.passed===true).length;
+ $("myHistory").innerHTML=mineActivities.length?'<div class="list">'+mineActivities.map(a=>'<div class="person"><div><strong>'+esc(a.kind==="new"?"Hafalan baru":"Murajaah")+' · '+esc(a.date)+'</strong><span class="muted">'+(a.ranges||[]).map(r=>esc(r.surah)+' '+r.start+'–'+r.end+(r.score!=null?' · '+r.score+'/100':' · '+esc(r.grade||''))).join('<br>')+'</span></div></div>').join('')+'</div>':'<p class="muted">Belum ada aktivitas yang tercatat.</p>';
+ $("myBaselines").innerHTML=mineBaselines.length?'<div class="list">'+mineBaselines.map(b=>'<div class="card"><b>'+esc(b.date)+'</b>'+(b.ranges||[]).map((r,i)=>{const attempts=mineVerifications.filter(v=>v.baselineId===b.id&&v.rangeIndex===i);const passed=attempts.some(v=>v.passed===true);return '<div class="person" style="margin-top:8px"><div><strong>'+esc(r.surah)+' '+r.start+'–'+r.end+'</strong><span class="pill '+(passed?'':'yellow')+'">'+(passed?'Terverifikasi':'Belum terverifikasi')+'</span></div></div>'}).join('')+'</div>').join('')+'</div>':'<p class="muted">Belum ada baseline hafalan awal.</p>';
+}
+$("studentLogoutBtn").onclick=()=>signOut(auth);
 function tab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","accounts","baseline","entry","history","review","backup"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 async function refresh(){try{let s=await getDocs(collection(db,"students"));students=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));let a=await getDocs(query(collection(db,"activities"),orderBy("date","desc")));activities=a.docs.map(d=>({id:d.id,...d.data()}));let b=await getDocs(query(collection(db,"baselines"),orderBy("date","desc")));baselines=b.docs.map(d=>({id:d.id,...d.data()}));let v=await getDocs(collection(db,"baseline_verifications"));baselineVerifications=v.docs.map(d=>({id:d.id,...d.data()}));if(currentRole?.role===ROLES.SUPER_ADMIN){const u=await getDocs(collection(db,"users"));accountProfiles=u.docs.map(d=>({uid:d.id,...d.data()}));}else accountProfiles=[];render();}catch(e){alert("Gagal memuat data: "+friendly(e))}}
