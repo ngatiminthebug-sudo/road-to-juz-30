@@ -236,3 +236,17 @@ test("student accounts cannot write teaching records and inactive accounts are d
   await assertFails(getDoc(doc(inactiveDb, "students", "student-a")));
   await assertFails(getDocs(collection(inactiveDb, "activities")));
 });
+
+
+test("teacher can add a named student but cannot forge creator or add blank names", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertSucceeds(setDoc(doc(db, "students", "student-new"), {
+    name: "Santri Baru", active: true, createdBy: teacherUid
+  }));
+  await assertFails(setDoc(doc(db, "students", "student-blank"), {
+    name: "", active: true, createdBy: teacherUid
+  }));
+  await assertFails(setDoc(doc(db, "students", "student-forged"), {
+    name: "Santri Palsu", active: true, createdBy: "someone-else"
+  }));
+});
