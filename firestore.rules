@@ -30,12 +30,8 @@ service cloud.firestore {
         && ranges.size() <= 100
         && ranges[0].surah is string
         && ranges[0].surah.size() > 0
-        && ranges.all(r,
-          r.surah is string && r.surah.size() > 0
-          && r.surah == ranges[0].surah
-          && r.start is int && r.end is int
-          && r.start >= 1 && r.end >= r.start
-        );
+        && ranges[0].start is int && ranges[0].end is int
+        && ranges[0].start >= 1 && ranges[0].end >= ranges[0].start;
     }
     function validActivityCreate() {
       return canManageTeaching()
