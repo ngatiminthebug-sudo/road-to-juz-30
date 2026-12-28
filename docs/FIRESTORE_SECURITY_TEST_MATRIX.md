@@ -15,7 +15,12 @@ These rules are a draft and must be exercised in the Firebase Emulator before de
 | Active Pengajar | Update or delete an existing activity attempt | Denied |
 | Super Admin | Update or delete an existing activity attempt | Denied |
 | Active Pengajar | Update baseline metadata other than ranges | Denied |
-| Active Pengajar | Delete baseline | Denied |
+| Active Pengajar | Update or delete baseline snapshot | Denied |
+| Super Admin | Update or delete baseline snapshot | Denied |
+| Active Pengajar | Create verification attempt linked to an existing baseline and matching student | Allowed |
+| Active Pengajar | Create verification attempt for a missing baseline or mismatched student | Denied |
+| Active Pengajar | Create verification attempt with score/pass mismatch or another creator UID | Denied |
+| Any actor | Update or delete a verification attempt | Denied |
 | Santri | Read own student document and records constrained to own studentId | Allowed |
 | Santri | Read another santri's records or write any record | Denied |
 | Inactive or unprovisioned account | Access teaching data | Denied |
@@ -25,5 +30,5 @@ These rules are a draft and must be exercised in the Firebase Emulator before de
 - Student list queries and student activity/baseline queries must include a `studentId` equality constraint. Firestore Rules are not filters.
 - The current student portal is not implemented; do not enable student access in production yet.
 - The current activity UI writes to `activities`; the separate `murajaah` collection is not used by that form.
-- Baseline verification updates a baseline and creates its activity in a transaction; confirm this transaction under teacher and Super Admin emulator identities.
+- Baseline snapshots are immutable. Verification attempts are append-only documents in `baseline_verifications` and are written atomically with their assessment activity; confirm this transaction under teacher and Super Admin emulator identities.
 - Do not deploy `firestore.rules` until all cases above pass in the Firebase Emulator and the app's real queries have been checked.
