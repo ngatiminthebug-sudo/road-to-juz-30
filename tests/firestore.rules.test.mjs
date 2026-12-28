@@ -264,3 +264,23 @@ test("teacher cannot create baseline or activity for an inactive student", async
     date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 2 }]
   }));
 });
+
+
+test("teacher cannot create malformed or multi-surah ranges", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertFails(setDoc(doc(db, "activities", "bad-range-order"), {
+    studentId: "student-a", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 8, end: 2 }]
+  }));
+  await assertFails(setDoc(doc(db, "activities", "multi-surah-session"), {
+    studentId: "student-a", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: [
+      { surah: "Al-Baqarah", start: 1, end: 5 },
+      { surah: "An-Nisa", start: 1, end: 5 }
+    ]
+  }));
+  await assertFails(setDoc(doc(db, "baselines", "blank-surah"), {
+    studentId: "student-a", createdBy: teacherUid,
+    date: "2026-12-28", ranges: [{ surah: "", start: 1, end: 5 }]
+  }));
+});
