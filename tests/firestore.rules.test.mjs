@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   initializeTestEnvironment, assertSucceeds, assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc, deleteDoc, runTransaction } from "firebase/firestore";
 
 const projectId = "road-to-juz-30-rules-test";
 const adminUid = "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
@@ -54,6 +54,24 @@ test("teacher can create a valid verification attempt linked to exact baseline a
     surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-new",
     score: 85, grade: "Jayyid Jiddan", passed: true,
     date: "2026-12-28", createdBy: teacherUid
+  }));
+});
+
+test("teacher can atomically create activity and verification in one transaction", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  const activityRef = doc(db, "activities", "activity-transaction");
+  const verificationRef = doc(db, "baseline_verifications", "verification-transaction");
+  await assertSucceeds(runTransaction(db, async tx => {
+    tx.set(activityRef, {
+      studentId: "student-a", createdBy: teacherUid, kind: "new",
+      date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+    });
+    tx.set(verificationRef, {
+      baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+      surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-transaction",
+      score: 85, grade: "Jayyid Jiddan", passed: true,
+      date: "2026-12-28", createdBy: teacherUid
+    });
   }));
 });
 
