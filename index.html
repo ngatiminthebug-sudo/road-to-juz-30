@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <section id="tab-accounts" class="panel hidden">
 <h2>Manajemen akun</h2>
 <p class="muted">Super Admin dapat menetapkan role Pengajar atau menghubungkan akun login Santri ke data santri yang sudah ada. Akun login harus dibuat lebih dahulu di Firebase Authentication; halaman ini mengatur profil dan hak aksesnya.</p>
-<div class="notice">Jangan gunakan UID milik akun lain. UID harus disalin persis dari Firebase Authentication. Santri hanya dapat diaktifkan setelah portal Santri tersedia.</div>
+<div class="notice">Jangan gunakan UID milik akun lain. UID harus disalin persis dari Firebase Authentication. Portal Santri tersedia dalam mode baca-saja. Uji akun nyata tetap wajib sebelum akses produksi.</div>
 <div class="grid">
 <div><label>UID akun Firebase Authentication</label><input id="accountUid" autocomplete="off" placeholder="Tempel UID akun"></div>
 <div><label>Role akun</label><select id="accountRole"><option value="pengajar">Pengajar</option><option value="santri">Santri</option></select></div>
@@ -300,7 +300,7 @@ $("saveAccount").onclick=async()=>{try{
  if(existing&&existing.role!==role)throw Error("Role akun yang sudah ada tidak dapat diganti langsung. Nonaktifkan akun lama dan lakukan pemeriksaan terlebih dahulu.");
  if(existing)profile.createdAt=existing.createdAt||serverTimestamp();else profile.createdAt=serverTimestamp();
  await setDoc(doc(db,"users",uid),profile,{merge:true});
- msg("accountMsg","Profil akun berhasil disimpan. Akun Santri tetap belum dapat masuk sampai portal Santri diaktifkan.","success");
+ msg("accountMsg","Profil akun berhasil disimpan. Akun Santri diarahkan ke portal progres pribadi (baca-saja).","success");
  $("accountUid").value="";$("accountDisplayName").value="";
  await refresh();
  }catch(e){msg("accountMsg",friendly(e),"error")}};
