@@ -5,7 +5,7 @@
 - Final weights: fluency 25%, combined articulation/letter attributes/mad thabi'i 45%, supporting tajwid 30%.
 - Combined internal weights: makhraj 40%, sifat 30%, mad thabi'i 30%.
 - Error severity: ringan 1, sedang 2, berat 3.
-- Correction multiplier: self-corrected 0 (excluded), examiner cue 1x, left uncorrected 1.5x, examiner assistance 2x.
+- Correction multiplier (approved): self-corrected 0 (excluded), examiner cue 1x, wrong but continued without correction 1.5x, examiner assistance 2x.
 - Each component score: 100 * (1 - weighted errors / (6 * opportunities)), clamped to 0..100.
 - Zero opportunities means N/A. N/A components are removed and remaining weights normalized.
 - Pass threshold: 80. Predicates: 90 Mumtaz; 80 Jayyid Jiddan; 70 Jayyid; 60 Maqbul; below 60 Dhaif.
