@@ -91,6 +91,19 @@ test("teacher can atomically create activity and verification in one transaction
   }));
 });
 
+test("a deterministic passing-verification key cannot be created twice", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  const passRef = doc(db, "baseline_verifications", "pass_baseline-a_0");
+  const record = {
+    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
+    score: 85, grade: "Jayyid Jiddan", passed: true,
+    date: "2026-12-28", createdBy: teacherUid
+  };
+  await assertSucceeds(setDoc(passRef, record));
+  await assertFails(setDoc(passRef, record));
+});
+
 test("teacher cannot verify another student or a different range", async () => {
   const db = env.authenticatedContext(teacherUid).firestore();
   await assertFails(setDoc(doc(db, "baseline_verifications", "wrong-student"), {
