@@ -85,7 +85,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { calculateAssessment } from "./assessment.js";
 import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
@@ -210,8 +210,27 @@ $("saveActivity").onclick=async()=>{try{
  if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID"))).size>1)throw Error("Satu sesi hanya boleh memuat satu surah. Pisahkan setoran untuk surah lain.");
  if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");
  const st=students.find(s=>s.id===sid);
- const activityRef=await addDoc(collection(db,"activities"),{studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});
- if(pendingBaselineVerification){const baseline=baselines.find(item=>item.id===pendingBaselineVerification.id);const updatedRanges=[...(baseline?.ranges||[])];const verifiedRange=updatedRanges[pendingBaselineVerification.index];if(verifiedRange){updatedRanges[pendingBaselineVerification.index]={...verifiedRange,status:ranges[0].passed===true?"verified":"unverified",score:ranges[0].score,grade:ranges[0].grade,verificationActivityId:activityRef.id,verifiedAt:ranges[0].passed===true?new Date().toISOString():null};await setDoc(doc(db,"baselines",pendingBaselineVerification.id),{ranges:updatedRanges},{merge:true});}pendingBaselineVerification=null;}
+ const activityRef=doc(collection(db,"activities"));
+ const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
+ const verification=pendingBaselineVerification?{...pendingBaselineVerification}:null;
+ if(verification){
+  if(!isNew||ranges.length!==1)throw Error("Verifikasi baseline harus berupa satu rentang hafalan baru.");
+  const source=baselines.find(item=>item.id===verification.id),sourceRange=source?.ranges?.[verification.index];
+  if(!source||!sourceRange||source.studentId!==sid)throw Error("Data baseline tidak cocok. Buka ulang verifikasi dari riwayat baseline.");
+  if(ranges[0].surah.toLocaleLowerCase("id-ID")!==String(sourceRange.surah).toLocaleLowerCase("id-ID")||ranges[0].start!==Number(sourceRange.start)||ranges[0].end!==Number(sourceRange.end))throw Error("Rentang verifikasi berubah. Gunakan rentang baseline yang dipilih.");
+  await runTransaction(db,async tx=>{
+   const baselineRef=doc(db,"baselines",verification.id),baselineSnap=await tx.get(baselineRef);
+   if(!baselineSnap.exists())throw Error("Dokumen baseline tidak ditemukan.");
+   const latest=baselineSnap.data(),latestRanges=[...(latest.ranges||[])],target=latestRanges[verification.index];
+   if(!target||target.status==="verified")throw Error("Rentang ini sudah diverifikasi atau datanya berubah. Muat ulang riwayat baseline.");
+   latestRanges[verification.index]={...target,status:ranges[0].passed===true?"verified":"unverified",score:ranges[0].score,grade:ranges[0].grade,verificationActivityId:activityRef.id,verifiedAt:ranges[0].passed===true?new Date().toISOString():null};
+   tx.set(activityRef,activityData);
+   tx.set(baselineRef,{ranges:latestRanges},{merge:true});
+  });
+  pendingBaselineVerification=null;
+ }else{
+  await addDoc(collection(db,"activities"),activityData);
+ }
  $("notes").value="";$("ranges").innerHTML="";addRange();msg("entryMsg","Aktivitas berhasil disimpan.","success");await refresh();
 }catch(e){msg("entryMsg",friendly(e),"error")}};
 $("refreshHistory").onclick=refresh;$("historyFilter").onchange=renderHistory;
