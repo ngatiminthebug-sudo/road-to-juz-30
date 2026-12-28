@@ -32,12 +32,28 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="row" style="justify-content:space-between"><div><h1>Dashboard</h1><div class="muted" id="today"></div></div><button class="secondary" id="logoutBtn">Keluar</button></div>
 <div class="stats"><div class="stat"><span class="muted">Jumlah santri</span><b id="studentCount">—</b></div><div class="stat"><span class="muted">Riwayat aktivitas</span><b id="activityCount">—</b></div><div class="stat"><span class="muted">Perlu murajaah</span><b id="dueCount">—</b></div></div>
 <div class="tabs">
-<button class="active" data-tab="students">Santri</button><button data-tab="baseline">Baseline awal</button><button data-tab="entry">Catat aktivitas</button><button data-tab="history">Riwayat</button><button data-tab="review">Pengingat murajaah</button><button data-tab="backup">Data & backup</button>
+<button class="active" data-tab="students">Santri</button><button data-tab="accounts" id="accountsTab">Manajemen akun</button><button data-tab="baseline">Baseline awal</button><button data-tab="entry">Catat aktivitas</button><button data-tab="history">Riwayat</button><button data-tab="review">Pengingat murajaah</button><button data-tab="backup">Data & backup</button>
 </div>
 <section id="tab-students" class="panel">
 <div class="row" style="justify-content:space-between"><h2>Daftar Santri</h2><button id="seedBtn">Siapkan daftar santri</button></div>
 <p class="muted">Daftar resmi akan dibuat sekali di Firestore. Data hafalan awal dapat dimasukkan setelah daftar tersedia.</p>
 <div id="studentList" class="list"></div>
+</section>
+<section id="tab-accounts" class="panel hidden">
+<h2>Manajemen akun</h2>
+<p class="muted">Super Admin dapat menetapkan role Pengajar atau menghubungkan akun login Santri ke data santri yang sudah ada. Akun login harus dibuat lebih dahulu di Firebase Authentication; halaman ini mengatur profil dan hak aksesnya.</p>
+<div class="notice">Jangan gunakan UID milik akun lain. UID harus disalin persis dari Firebase Authentication. Santri hanya dapat diaktifkan setelah portal Santri tersedia.</div>
+<div class="grid">
+<div><label>UID akun Firebase Authentication</label><input id="accountUid" autocomplete="off" placeholder="Tempel UID akun"></div>
+<div><label>Role akun</label><select id="accountRole"><option value="pengajar">Pengajar</option><option value="santri">Santri</option></select></div>
+<div><label>Nama tampilan</label><input id="accountDisplayName" placeholder="Nama pengguna"></div>
+<div id="accountStudentWrap" class="hidden"><label>Hubungkan ke data santri</label><select id="accountStudent"></select></div>
+</div>
+<div class="row" style="margin-top:14px"><button id="saveAccount">Simpan profil akun</button><button class="secondary" id="clearAccount">Kosongkan</button></div>
+<p id="accountMsg" class="muted"></p>
+<h3 style="margin-top:20px">Akun terdaftar</h3>
+<div class="muted">Daftar akun role dibaca dari koleksi users. Penghapusan akun tidak dilakukan dari sini; nonaktifkan akses dengan tombol status.</div>
+<div id="accountList" class="list" style="margin-top:10px"></div>
 </section>
 <section id="tab-baseline" class="panel hidden">
 <h2>Baseline hafalan awal</h2><p class="muted">Catat kondisi hafalan santri saat pertama kali pendataan. Baseline terpisah dari setoran baru dan murajaah.</p>
@@ -77,7 +93,7 @@ const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let currentUser=null,currentRole=null,students=[],activities=[],baselines=[],pendingBaselineVerification=null;
+let currentUser=null,currentRole=null,students=[],activities=[],baselines=[],accountProfiles=[],pendingBaselineVerification=null;
 const today=new Date().toISOString().slice(0,10);$("date").value=today;$("baselineDate").value=today;$("today").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 function msg(id,text,cls="muted"){ $(id).textContent=text;$(id).className=cls; }
 $("loginBtn").onclick=async()=>{try{msg("loginMsg","Sedang masuk…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);msg("loginMsg","Login berhasil","success")}catch(e){msg("loginMsg",friendly(e),"error")}};
@@ -97,20 +113,20 @@ try{
  currentUser=u;$("login").classList.add("hidden");$("app").classList.remove("hidden");
  $("userBadge").textContent=(u.email||"Pengguna")+" · "+(currentRole.role===ROLES.SUPER_ADMIN?"Super Admin":"Pengajar");
  $("seedBtn").classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
- document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role));
+ document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role));\n document.querySelector('[data-tab="accounts"]').classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
  await refresh();
  }catch(e){currentRole=null;await signOut(auth);msg("loginMsg",friendly(e),"error");}
 });
-function tab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","baseline","entry","history","review","backup"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name))}
+function tab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","accounts","baseline","entry","history","review","backup"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-async function refresh(){try{let s=await getDocs(collection(db,"students"));students=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));let a=await getDocs(query(collection(db,"activities"),orderBy("date","desc")));activities=a.docs.map(d=>({id:d.id,...d.data()}));let b=await getDocs(query(collection(db,"baselines"),orderBy("date","desc")));baselines=b.docs.map(d=>({id:d.id,...d.data()}));render();}catch(e){alert("Gagal memuat data: "+friendly(e))}}
+async function refresh(){try{let s=await getDocs(collection(db,"students"));students=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));let a=await getDocs(query(collection(db,"activities"),orderBy("date","desc")));activities=a.docs.map(d=>({id:d.id,...d.data()}));let b=await getDocs(query(collection(db,"baselines"),orderBy("date","desc")));baselines=b.docs.map(d=>({id:d.id,...d.data()}));if(currentRole?.role===ROLES.SUPER_ADMIN){const u=await getDocs(collection(db,"users"));accountProfiles=u.docs.map(d=>({uid:d.id,...d.data()}));}else accountProfiles=[];render();}catch(e){alert("Gagal memuat data: "+friendly(e))}}
 $("seedBtn").onclick=async()=>{try{for(const name of names){if(!students.some(s=>s.name.toLocaleLowerCase("id-ID")===name.toLocaleLowerCase("id-ID"))){await addDoc(collection(db,"students"),{name,active:true,createdAt:serverTimestamp()})}}await refresh();alert("Daftar santri diperiksa. ID dokumen yang sudah ada tidak diubah.")}catch(e){alert(friendly(e))}};
 async function renameStudentUI(id){const st=students.find(x=>x.id===id);if(!st)return;const name=prompt("Nama baru santri:",st.name);if(name===null)return;if(!name.trim())return alert("Nama tidak boleh kosong.");try{await setDoc(doc(db,"students",id),{name:name.trim(),updatedAt:serverTimestamp()},{merge:true});await refresh()}catch(e){alert(friendly(e))}}
 async function toggleStudentUI(id){const st=students.find(x=>x.id===id);if(!st)return;try{await setDoc(doc(db,"students",id),{active:st.active===false,updatedAt:serverTimestamp()},{merge:true});await refresh()}catch(e){alert(friendly(e))}}
 function render(){ $("studentCount").textContent=students.filter(s=>s.active!==false).length;$("activityCount").textContent=activities.length;
 $("studentList").innerHTML=students.map(s=>`<div class="person"><div><strong>${esc(s.name)}</strong><span class="pill ${s.active===false?"red":""}">${s.active===false?"Nonaktif":"Aktif"}</span></div><div class="row"><button class="secondary" data-rename="${esc(s.id)}">Ubah nama</button><button class="${s.active===false?"":"danger"}" data-toggle="${esc(s.id)}">${s.active===false?"Aktifkan":"Nonaktifkan"}</button></div></div>`).join("")||'<p class="muted">Belum ada daftar santri. Tekan “Siapkan daftar santri”.</p>';
 const activeStudents=students.filter(s=>s.active!==false);$("student").innerHTML=activeStudents.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");$("baselineStudent").innerHTML=activeStudents.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");document.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>renameStudentUI(b.dataset.rename));document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>toggleStudentUI(b.dataset.toggle));
-renderHistory();renderReview();renderBaselineHistory();}
+renderHistory();renderReview();renderBaselineHistory();renderAccountList();}
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
 function gradeLabel(score){const n=Number(score);if(!Number.isFinite(n)||n<0||n>100)return "Nilai harus 0–100";if(n>=90)return "ممتاز — Mumtaz";if(n>=80)return "جيد جداً — Jayyid Jiddan";if(n>=70)return "جيد — Jayyid";if(n>=60)return "مقبول — Maqbul";return "ضعيف — Dhaif";}
@@ -201,6 +217,46 @@ $("saveActivity").onclick=async()=>{try{
 $("refreshHistory").onclick=refresh;$("historyFilter").onchange=renderHistory;
 function renderHistory(){let arr=activities.filter(a=>$("historyFilter").value==="all"||a.kind===$("historyFilter").value);$("historyTable").innerHTML=arr.length?`<table><thead><tr><th>Tanggal</th><th>Santri</th><th>Jenis</th><th>Rentang & nilai</th></tr></thead><tbody>${arr.map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(a.studentName)}</td><td>${a.kind==="new"?"Hafalan baru":"Murajaah"}</td><td>${(a.ranges||[]).map(r=>`${esc(r.surah)} ${r.start}–${r.end} · ${esc(r.grade)}`).join("<br>")}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Belum ada riwayat aktivitas.</p>'}
 function renderReview(){const last={};activities.filter(a=>a.kind==="murajaah").forEach(a=>(a.ranges||[]).forEach(r=>{let k=a.studentId+"|"+r.surah+"|"+r.start+"|"+r.end;if(!last[k]||a.date>last[k].date)last[k]={...r,date:a.date,name:a.studentName}}));let rows=Object.values(last).map(r=>{let days=Math.floor((new Date(today)-new Date(r.date))/86400000),status=days<=7?"Hijau":days<=14?"Kuning":"Merah";return {...r,days,status}}).sort((a,b)=>b.days-a.days);$("dueCount").textContent=rows.filter(r=>r.days>7).length;$("reviewList").innerHTML=rows.length?rows.map(r=>`<div class="person"><div><strong>${esc(r.name)} · ${esc(r.surah)} ${r.start}–${r.end}</strong><span class="muted">Terakhir: ${r.date} · ${r.days} hari lalu</span></div><span class="pill ${r.status==="Merah"?"red":r.status==="Kuning"?"yellow":""}">${r.status}</span></div>`).join(""):'<p class="muted">Belum ada riwayat murajaah untuk dihitung.</p>'}
-$("exportBtn").onclick=()=>{const data={exportedAt:new Date().toISOString(),students,activities};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ROAD_TO_JUZ_30_MEMORY_TRACKER_backup.json";a.click();URL.revokeObjectURL(url);msg("backupMsg","File backup berhasil dibuat.","success")};
+
+// Account provisioning: Auth users are created in Firebase Authentication first;
+// this screen securely writes only their role profile from the Super Admin session.
+$("accountRole").onchange=()=> $("accountStudentWrap").classList.toggle("hidden",$("accountRole").value!=="santri");
+$("clearAccount").onclick=()=>{ $("accountUid").value="";$("accountDisplayName").value="";$("accountRole").value="pengajar";$("accountStudentWrap").classList.add("hidden");msg("accountMsg","","muted");};
+$("saveAccount").onclick=async()=>{try{
+ if(currentRole?.role!==ROLES.SUPER_ADMIN)throw Error("Hanya Super Admin yang dapat mengelola akun.");
+ const uid=$("accountUid").value.trim(),role=$("accountRole").value,displayName=$("accountDisplayName").value.trim();
+ if(!uid||uid.length<20)throw Error("Masukkan UID Firebase Authentication yang valid.");
+ if(!displayName)throw Error("Nama tampilan wajib diisi.");
+ if(uid===ADMIN_UID)throw Error("Akun Super Admin utama tidak dapat diubah dari formulir ini.");
+ const profile={role,active:true,displayName,updatedAt:serverTimestamp(),createdBy:currentUser.uid};
+ if(role==="santri"){
+  const studentId=$("accountStudent").value;
+  if(!studentId)throw Error("Pilih data santri yang akan dihubungkan.");
+  profile.studentId=studentId;
+  const linked=accountProfiles.find(p=>p.role==="santri"&&p.studentId===studentId&&p.uid!==uid&&p.active!==false);
+  if(linked)throw Error("Data santri ini sudah terhubung ke akun aktif lain.");
+ }
+ const existing=accountProfiles.find(p=>p.uid===uid);
+ if(existing&&existing.role!==role)throw Error("Role akun yang sudah ada tidak dapat diganti langsung. Nonaktifkan akun lama dan lakukan pemeriksaan terlebih dahulu.");
+ if(existing)profile.createdAt=existing.createdAt||serverTimestamp();else profile.createdAt=serverTimestamp();
+ await setDoc(doc(db,"users",uid),profile,{merge:true});
+ msg("accountMsg","Profil akun berhasil disimpan. Akun Santri tetap belum dapat masuk sampai portal Santri diaktifkan.","success");
+ $("accountUid").value="";$("accountDisplayName").value="";
+ await refresh();
+ }catch(e){msg("accountMsg",friendly(e),"error")}};
+async function toggleAccount(uid){try{
+ if(currentRole?.role!==ROLES.SUPER_ADMIN)throw Error("Akses ditolak.");
+ const p=accountProfiles.find(x=>x.uid===uid);if(!p)return;
+ if(uid===ADMIN_UID)throw Error("Super Admin utama tidak dapat dinonaktifkan dari sini.");
+ await setDoc(doc(db,"users",uid),{active:p.active===false,updatedAt:serverTimestamp()},{merge:true});
+ await refresh();
+ }catch(e){msg("accountMsg",friendly(e),"error")}}
+function renderAccountList(){
+ if(currentRole?.role!==ROLES.SUPER_ADMIN)return;
+ $("accountStudent").innerHTML=students.filter(s=>s.active!==false).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
+ $("accountList").innerHTML=accountProfiles.length?accountProfiles.map(p=>'<div class="person"><div><strong>'+esc(p.displayName||p.uid)+'</strong><span class="muted">'+esc(p.uid)+' · '+(p.role==="pengajar"?"Pengajar":"Santri")+(p.studentId?" · "+esc(students.find(s=>s.id===p.studentId)?.name||"Santri tidak ditemukan"):"")+'</span><div><span class="pill '+(p.active===false?"red":"")+'">'+(p.active===false?"Nonaktif":"Aktif")+'</span></div></div><button class="'+(p.active===false?"secondary":"danger")+'" data-account-toggle="'+esc(p.uid)+'">'+(p.active===false?"Aktifkan":"Nonaktifkan")+'</button></div>').join(""):'<p class="muted">Belum ada profil akun Pengajar atau Santri.</p>';
+ document.querySelectorAll("[data-account-toggle]").forEach(b=>b.onclick=()=>toggleAccount(b.dataset.accountToggle));
+}
+\n$("exportBtn").onclick=()=>{const data={exportedAt:new Date().toISOString(),students,activities};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ROAD_TO_JUZ_30_MEMORY_TRACKER_backup.json";a.click();URL.revokeObjectURL(url);msg("backupMsg","File backup berhasil dibuat.","success")};
 </script>
 </body></html>
