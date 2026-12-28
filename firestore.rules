@@ -57,7 +57,9 @@ service cloud.firestore {
         || (student() && profile().studentId == studentId);
       allow create: if canManageTeaching()
         && request.resource.data.name is string
-        && request.resource.data.active is bool;
+        && request.resource.data.name.size() > 0
+        && request.resource.data.active is bool
+        && request.resource.data.createdBy == request.auth.uid;
       // Student document IDs are immutable. Teachers may only rename or
       // activate/deactivate; permanent deletion is reserved for Super Admin.
       allow update: if superAdmin()
