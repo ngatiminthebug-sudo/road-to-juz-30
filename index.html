@@ -183,7 +183,7 @@ function wireQuranPicker(root){
  function syncEnd(){const start=Number(a.value);[...e.options].forEach(o=>{if(o.value)o.disabled=Number(o.value)<start;});if(Number(e.value)<start&&start)e.value=String(start);}
  a.onchange=syncEnd;
  j.onchange=()=>refresh("juz");s.onchange=()=>refresh("surah");
- return {set(name,start,end,juz){const x=SURAHS.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!x)return false;const selectedJuz=Number(juz)||juzForRange(x.number,start,end);if(!selectedJuz)return false;const bounds=ayahBounds(x.number,selectedJuz);if(Number(start)<bounds.start||Number(end)>bounds.end)return false;j.value=String(selectedJuz);refresh("juz");s.value=String(x.number);refresh("surah");a.value=String(start);e.value=String(end);return true;},read(){const n=Number(s.value),z=Number(j.value);return {surahNo:n||null,surah:n?SURAHS[n-1].name:"",juz:z||null,start:Number(a.value),end:Number(e.value)};}};
+ return {set(name,start,end,juz){const x=SURAHS.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!x)return false;const selectedJuz=juzForRange(x.number,start,end);if(!selectedJuz)return false;const bounds=ayahBounds(x.number,selectedJuz);if(Number(start)<bounds.start||Number(end)>bounds.end)return false;j.value=String(selectedJuz);refresh("juz");s.value=String(x.number);refresh("surah");a.value=String(start);e.value=String(end);return true;},read(){const n=Number(s.value),z=Number(j.value);return {surahNo:n||null,surah:n?SURAHS[n-1].name:"",juz:z||null,start:Number(a.value),end:Number(e.value)};}};
 }
 
 function addBaselineRange(){
