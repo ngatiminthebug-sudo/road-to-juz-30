@@ -72,15 +72,20 @@ service cloud.firestore {
     match /activities/{activityId} {
       allow read: if superAdmin() || teacher() || ownsStudentRecord();
       allow create: if validActivityCreate();
-      allow update, delete: if superAdmin();
+      // Assessment history is append-only; corrections require a separate
+      // audited correction workflow rather than editing an existing attempt.
+      allow update, delete: if false;
     }
 
     match /baselines/{baselineId} {
       allow read: if superAdmin() || teacher() || ownsStudentRecord();
       allow create: if validBaselineCreate();
-      allow update: if canManageTeaching()
-        && request.resource.data.studentId == resource.data.studentId
-        && request.resource.data.createdBy == resource.data.createdBy;
+      allow update: if superAdmin()
+        || (teacher()
+          && request.resource.data.studentId == resource.data.studentId
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["ranges"]));
       allow delete: if superAdmin();
     }
 
