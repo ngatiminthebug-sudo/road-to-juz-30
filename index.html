@@ -87,6 +87,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebas
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { calculateAssessment } from "./assessment.js";
+import { validateSessionRanges } from "./scoring.js";
 import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
 const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
@@ -139,7 +140,7 @@ function addBaselineRange(){
  w.querySelector(".remove").onclick=()=>w.remove();$("baselineRanges").append(w);
 }
 $("addBaselineRange").onclick=addBaselineRange;addBaselineRange();
-$("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const ranges=[...document.querySelectorAll(".baseline-range")].map(r=>({surah:r.querySelector(".b-surah").value.trim(),start:Number(r.querySelector(".b-start").value),end:Number(r.querySelector(".b-end").value)}));if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID")+"|"+r.start+"|"+r.end)).size!==ranges.length)throw Error("Rentang hafalan awal yang sama tidak boleh dimasukkan dua kali.");const st=students.find(s=>s.id===sid);await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:$("baselineDate").value,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
+$("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const ranges=[...document.querySelectorAll(".baseline-range")].map(r=>({surah:r.querySelector(".b-surah").value.trim(),start:Number(r.querySelector(".b-start").value),end:Number(r.querySelector(".b-end").value)}));if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");validateSessionRanges(ranges);const st=students.find(s=>s.id===sid);await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:$("baselineDate").value,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
 function renderBaselineHistory(){
  const rows=baselines;
  $("baselineHistory").innerHTML=rows.length?`<div class="list">${rows.map(b=>`<div class="card"><b>${esc(b.studentName)} · ${esc(b.date)}</b><div class="muted">${esc(b.notes||"Tanpa catatan")}</div>${(b.ranges||[]).map((r,i)=>`<div class="person" style="margin-top:8px"><div><strong>${esc(r.surah)} ${r.start}–${r.end}</strong><span class="pill ${r.status==="verified"?"":"yellow"}">${r.status==="verified"?"Terverifikasi":"Belum diverifikasi"}</span>${r.score!=null?`<div class="muted">Nilai ${r.score}/100 · ${esc(r.grade||"")}</div>`:""}</div>${r.status==="verified"?"":`<button data-verify-baseline="${esc(b.id)}" data-verify-index="${i}">Verifikasi rentang</button>`}</div>`).join("")}</div>`).join("")}</div>`:'<p class="muted">Belum ada baseline yang dicatat.</p>';
@@ -207,8 +208,7 @@ $("saveActivity").onclick=async()=>{try{
   }
   return {...base,score:null,grade:"Belum dinilai",passed:null};
  });
- if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID"))).size>1)throw Error("Satu sesi hanya boleh memuat satu surah. Pisahkan setoran untuk surah lain.");
- if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");
+ validateSessionRanges(ranges);
  const st=students.find(s=>s.id===sid);
  const activityRef=doc(collection(db,"activities"));
  const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
