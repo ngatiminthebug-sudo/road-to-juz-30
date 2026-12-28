@@ -71,7 +71,9 @@ service cloud.firestore {
       allow create: if canManageTeaching()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.studentId is string;
-      allow update: if canManageTeaching();
+      allow update: if canManageTeaching()
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if superAdmin();
     }
 
