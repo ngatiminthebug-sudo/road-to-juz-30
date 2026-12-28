@@ -38,6 +38,21 @@ before(async () => {
       score: 85, grade: "Jayyid Jiddan", passed: true,
       date: "2026-12-28", createdBy: teacherUid
     });
+    await setDoc(doc(db, "activities", "activity-foreign"), {
+      studentId: "student-b", createdBy: teacherUid, kind: "new",
+      date: "2026-12-28", ranges: [{ surah: "An-Nisa", start: 1, end: 5 }]
+    });
+    await setDoc(doc(db, "baselines", "baseline-foreign"), {
+      studentId: "student-b", studentName: "Santri B", date: "2026-12-28",
+      createdBy: teacherUid,
+      ranges: [{ surah: "An-Nisa", start: 1, end: 5 }]
+    });
+    await setDoc(doc(db, "baseline_verifications", "verification-foreign"), {
+      baselineId: "baseline-foreign", studentId: "student-b", rangeIndex: 0,
+      surah: "An-Nisa", start: 1, end: 5, activityId: "activity-foreign",
+      score: 82, grade: "Jayyid Jiddan", passed: true,
+      date: "2026-12-28", createdBy: teacherUid
+    });
   });
 });
 
@@ -146,6 +161,8 @@ test("student can read only their own student, activity, baseline and verificati
   await assertFails(getDoc(doc(db, "activities", "activity-foreign")));
   await assertSucceeds(getDoc(doc(db, "baselines", "baseline-a")));
   await assertSucceeds(getDoc(doc(db, "baseline_verifications", "verification-existing")));
+  await assertFails(getDoc(doc(db, "baselines", "baseline-foreign")));
+  await assertFails(getDoc(doc(db, "baseline_verifications", "verification-foreign")));
 });
 
 test("teacher cannot create malformed activities or records for a missing student", async () => {
