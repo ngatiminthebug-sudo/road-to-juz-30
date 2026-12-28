@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </div>
 <section id="tab-students" class="panel">
 <div class="row" style="justify-content:space-between"><h2>Daftar Santri</h2><button id="seedBtn">Siapkan daftar santri</button></div>
-<p class="muted">Daftar resmi akan dibuat sekali di Firestore. Data hafalan awal dapat dimasukkan setelah daftar tersedia.</p>
+<p class="muted">Seed 31 data awal hanya berjalan jika koleksi Santri benar-benar kosong. Jika sudah ada data, seed dihentikan untuk mencegah duplikasi setelah perubahan nama.</p>
 <div id="studentList" class="list"></div>
 </section>
 <section id="tab-accounts" class="panel hidden">
@@ -155,7 +155,7 @@ $("studentLogoutBtn").onclick=()=>signOut(auth);
 function tab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","accounts","baseline","entry","history","review","backup"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 async function refresh(){try{let s=await getDocs(collection(db,"students"));students=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));let a=await getDocs(query(collection(db,"activities"),orderBy("date","desc")));activities=a.docs.map(d=>({id:d.id,...d.data()}));let b=await getDocs(query(collection(db,"baselines"),orderBy("date","desc")));baselines=b.docs.map(d=>({id:d.id,...d.data()}));let v=await getDocs(collection(db,"baseline_verifications"));baselineVerifications=v.docs.map(d=>({id:d.id,...d.data()}));if(currentRole?.role===ROLES.SUPER_ADMIN){const u=await getDocs(collection(db,"users"));accountProfiles=u.docs.map(d=>({uid:d.id,...d.data()}));}else accountProfiles=[];render();}catch(e){alert("Gagal memuat data: "+friendly(e))}}
-$("seedBtn").onclick=async()=>{try{for(const name of names){if(!students.some(s=>s.name.toLocaleLowerCase("id-ID")===name.toLocaleLowerCase("id-ID"))){await addDoc(collection(db,"students"),{name,active:true,createdAt:serverTimestamp()})}}await refresh();alert("Daftar santri diperiksa. ID dokumen yang sudah ada tidak diubah.")}catch(e){alert(friendly(e))}};
+$("seedBtn").onclick=async()=>{try{if(students.length>0){alert("Daftar Santri sudah berisi "+students.length+" data. Seed otomatis dihentikan agar perubahan nama atau data lama tidak membuat Santri duplikat.");return;}if(!confirm("Buat 31 data Santri awal? Operasi ini hanya tersedia ketika koleksi Santri masih kosong."))return;for(const name of names){await addDoc(collection(db,"students"),{name,active:true,createdAt:serverTimestamp(),createdBy:currentUser.uid})}await refresh();alert("31 data Santri awal berhasil dibuat. ID dokumen dibuat permanen oleh Firestore.")}catch(e){alert(friendly(e))}};
 async function renameStudentUI(id){const st=students.find(x=>x.id===id);if(!st)return;const name=prompt("Nama baru santri:",st.name);if(name===null)return;if(!name.trim())return alert("Nama tidak boleh kosong.");try{await setDoc(doc(db,"students",id),{name:name.trim(),updatedAt:serverTimestamp()},{merge:true});await refresh()}catch(e){alert(friendly(e))}}
 async function toggleStudentUI(id){const st=students.find(x=>x.id===id);if(!st)return;try{await setDoc(doc(db,"students",id),{active:st.active===false,updatedAt:serverTimestamp()},{merge:true});await refresh()}catch(e){alert(friendly(e))}}
 function render(){ $("studentCount").textContent=students.filter(s=>s.active!==false).length;$("activityCount").textContent=activities.length;
