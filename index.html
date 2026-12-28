@@ -115,7 +115,7 @@ try{
  currentUser=u;$("login").classList.add("hidden");$("app").classList.remove("hidden");
  $("userBadge").textContent=(u.email||"Pengguna")+" · "+(currentRole.role===ROLES.SUPER_ADMIN?"Super Admin":"Pengajar");
  $("seedBtn").classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
- document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role));\n document.querySelector('[data-tab="accounts"]').classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
+ document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role)); document.querySelector('[data-tab="accounts"]').classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
  await refresh();
  }catch(e){currentRole=null;await signOut(auth);msg("loginMsg",friendly(e),"error");}
 });
@@ -283,6 +283,6 @@ function renderAccountList(){
  $("accountList").innerHTML=accountProfiles.length?accountProfiles.map(p=>'<div class="person"><div><strong>'+esc(p.displayName||p.uid)+'</strong><span class="muted">'+esc(p.uid)+' · '+(p.role==="pengajar"?"Pengajar":"Santri")+(p.studentId?" · "+esc(students.find(s=>s.id===p.studentId)?.name||"Santri tidak ditemukan"):"")+'</span><div><span class="pill '+(p.active===false?"red":"")+'">'+(p.active===false?"Nonaktif":"Aktif")+'</span></div></div><button class="'+(p.active===false?"secondary":"danger")+'" data-account-toggle="'+esc(p.uid)+'">'+(p.active===false?"Aktifkan":"Nonaktifkan")+'</button></div>').join(""):'<p class="muted">Belum ada profil akun Pengajar atau Santri.</p>';
  document.querySelectorAll("[data-account-toggle]").forEach(b=>b.onclick=()=>toggleAccount(b.dataset.accountToggle));
 }
-\n$("exportBtn").onclick=()=>{if(!canExportBackup(currentRole?.role)){msg("backupMsg","Hanya Super Admin yang dapat mengekspor backup.","error");return;}const data={exportedAt:new Date().toISOString(),students,activities,baselines};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ROAD_TO_JUZ_30_MEMORY_TRACKER_backup.json";a.click();URL.revokeObjectURL(url);msg("backupMsg","File backup berhasil dibuat.","success")};
+$("exportBtn").onclick=()=>{if(!canExportBackup(currentRole?.role)){msg("backupMsg","Hanya Super Admin yang dapat mengekspor backup.","error");return;}const data={exportedAt:new Date().toISOString(),students,activities,baselines,baselineVerifications};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ROAD_TO_JUZ_30_MEMORY_TRACKER_backup.json";a.click();URL.revokeObjectURL(url);msg("backupMsg","File backup berhasil dibuat.","success")};
 </script>
 </body></html>
