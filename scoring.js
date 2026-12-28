@@ -77,5 +77,13 @@ export function validateSessionRanges(ranges) {
   }
   const surahs = new Set(normalized.map((r) => r.surah.toLocaleLowerCase("id-ID")));
   if (surahs.size !== 1) throw new TypeError("Satu sesi hanya boleh memuat satu surah.");
+  for (let i = 0; i < normalized.length; i++) {
+    for (let j = i + 1; j < normalized.length; j++) {
+      const a = normalized[i], b = normalized[j];
+      if (a.start <= b.end && b.start <= a.end) {
+        throw new TypeError("Rentang ayat dalam satu sesi tidak boleh tumpang tindih atau duplikat.");
+      }
+    }
+  }
   return normalized;
 }
