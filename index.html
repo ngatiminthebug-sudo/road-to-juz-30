@@ -147,7 +147,7 @@ async function refreshStudentPortal(studentId){
  $("studentWelcome").textContent=studentData.name+" · Data hafalan pribadi";
  $("myActivityCount").textContent=mineActivities.length;
  $("myBaselineCount").textContent=mineBaselines.length;
- $("myVerifiedCount").textContent=mineVerifications.filter(v=>v.passed===true).length;
+ $("myVerifiedCount").textContent=new Set(mineVerifications.filter(v=>v.passed===true).map(v=>v.baselineId+"|"+v.rangeIndex)).size;
  $("myHistory").innerHTML=mineActivities.length?'<div class="list">'+mineActivities.map(a=>'<div class="person"><div><strong>'+esc(a.kind==="new"?"Hafalan baru":"Murajaah")+' · '+esc(a.date)+'</strong><span class="muted">'+(a.ranges||[]).map(r=>esc(r.surah)+' '+r.start+'–'+r.end+(r.score!=null?' · '+r.score+'/100':' · '+esc(r.grade||''))).join('<br>')+'</span></div></div>').join('')+'</div>':'<p class="muted">Belum ada aktivitas yang tercatat.</p>';
  $("myBaselines").innerHTML=mineBaselines.length?'<div class="list">'+mineBaselines.map(b=>'<div class="card"><b>'+esc(b.date)+'</b>'+(b.ranges||[]).map((r,i)=>{const attempts=mineVerifications.filter(v=>v.baselineId===b.id&&v.rangeIndex===i);const passed=attempts.some(v=>v.passed===true);return '<div class="person" style="margin-top:8px"><div><strong>'+esc(r.surah)+' '+r.start+'–'+r.end+'</strong><span class="pill '+(passed?'':'yellow')+'">'+(passed?'Terverifikasi':'Belum terverifikasi')+'</span></div></div>'}).join('')+'</div>').join('')+'</div>':'<p class="muted">Belum ada baseline hafalan awal.</p>';
 }
