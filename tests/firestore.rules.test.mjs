@@ -59,6 +59,16 @@ before(async () => {
 
 after(async () => { await env.cleanup(); });
 
+async function seedBaselineFixture(baselineId, rangeKey) {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "baselines", baselineId), {
+      studentId: "student-a", studentName: "Santri A", date: "2026-12-28",
+      createdBy: teacherUid,
+      ranges: [{ rangeKey, surah: "Al-Baqarah", start: 1, end: 10 }]
+    });
+  });
+}
+
 test("teacher can create a valid verification attempt linked to exact baseline and activity", async () => {
   const db = env.authenticatedContext(teacherUid).firestore();
   await assertSucceeds(setDoc(doc(db, "activities", "activity-new"), {
@@ -74,16 +84,17 @@ test("teacher can create a valid verification attempt linked to exact baseline a
 });
 
 test("teacher can atomically create activity and verification in one transaction", async () => {
+  await seedBaselineFixture("baseline-transaction", "range-transaction");
   const db = env.authenticatedContext(teacherUid).firestore();
   const activityRef = doc(db, "activities", "activity-transaction");
-  const verificationRef = doc(db, "baseline_verifications", "pass_baseline-a_range_0");
+  const verificationRef = doc(db, "baseline_verifications", "pass_baseline-transaction_range-transaction");
   await assertSucceeds(runTransaction(db, async tx => {
     tx.set(activityRef, {
       studentId: "student-a", createdBy: teacherUid, kind: "new",
       date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
     });
     tx.set(verificationRef, {
-      baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+      baselineId: "baseline-transaction", studentId: "student-a", rangeIndex: 0,
       surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-transaction",
       score: 85, grade: "Jayyid Jiddan", passed: true,
       date: "2026-12-28", createdBy: teacherUid
@@ -92,10 +103,11 @@ test("teacher can atomically create activity and verification in one transaction
 });
 
 test("a deterministic passing-verification key cannot be created twice", async () => {
+  await seedBaselineFixture("baseline-duplicate", "range-duplicate");
   const db = env.authenticatedContext(teacherUid).firestore();
-  const passRef = doc(db, "baseline_verifications", "pass_baseline-a_range_0");
+  const passRef = doc(db, "baseline_verifications", "pass_baseline-duplicate_range-duplicate");
   const record = {
-    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    baselineId: "baseline-duplicate", studentId: "student-a", rangeIndex: 0,
     surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
     score: 85, grade: "Jayyid Jiddan", passed: true,
     date: "2026-12-28", createdBy: teacherUid
@@ -105,15 +117,16 @@ test("a deterministic passing-verification key cannot be created twice", async (
 });
 
 test("passing verification must use the canonical baseline-range document ID", async () => {
+  await seedBaselineFixture("baseline-canonical", "range-canonical");
   const db = env.authenticatedContext(teacherUid).firestore();
   const record = {
-    baselineId: "baseline-a", studentId: "student-a", rangeIndex: 0,
+    baselineId: "baseline-canonical", studentId: "student-a", rangeIndex: 0,
     surah: "Al-Baqarah", start: 1, end: 10, activityId: "activity-existing",
     score: 85, grade: "Jayyid Jiddan", passed: true,
     date: "2026-12-28", createdBy: teacherUid
   };
   await assertFails(setDoc(doc(db, "baseline_verifications", "random-passing-id"), record));
-  await assertSucceeds(setDoc(doc(db, "baseline_verifications", "pass_baseline-a_0"), record));
+  await assertSucceeds(setDoc(doc(db, "baseline_verifications", "pass_baseline-canonical_range-canonical"), record));
 });
 
 test("teacher cannot verify another student or a different range", async () => {
