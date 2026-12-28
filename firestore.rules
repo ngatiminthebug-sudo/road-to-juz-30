@@ -46,8 +46,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && validStudentId(request.resource.data.studentId)
         && request.resource.data.date is string
-        && request.resource.data.ranges is list
-        && request.resource.data.ranges.size() > 0;
+        && validRanges(request.resource.data.ranges);
     }
     function ownsStudentRecord() {
       return student() && resource.data.studentId == profile().studentId;
@@ -100,6 +99,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.baselineId is string
         && exists(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId))
+        && validStudentId(request.resource.data.studentId)
         && get(/databases/$(database)/documents/baselines/$(request.resource.data.baselineId)).data.studentId == request.resource.data.studentId
         && request.resource.data.rangeIndex is int
         && request.resource.data.rangeIndex >= 0
