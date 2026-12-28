@@ -23,6 +23,7 @@ before(async () => {
     });
     await setDoc(doc(db, "students", "student-a"), { name: "Santri A", active: true });
     await setDoc(doc(db, "students", "student-b"), { name: "Santri B", active: true });
+    await setDoc(doc(db, "students", "student-inactive"), { name: "Santri Nonaktif", active: false });
     await setDoc(doc(db, "baselines", "baseline-a"), {
       studentId: "student-a", studentName: "Santri A", date: "2026-12-28",
       createdBy: teacherUid,
@@ -248,5 +249,18 @@ test("teacher can add a named student but cannot forge creator or add blank name
   }));
   await assertFails(setDoc(doc(db, "students", "student-forged"), {
     name: "Santri Palsu", active: true, createdBy: "someone-else"
+  }));
+});
+
+
+test("teacher cannot create baseline or activity for an inactive student", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertFails(setDoc(doc(db, "activities", "inactive-student-activity"), {
+    studentId: "student-inactive", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 2 }]
+  }));
+  await assertFails(setDoc(doc(db, "baselines", "inactive-student-baseline"), {
+    studentId: "student-inactive", createdBy: teacherUid,
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 2 }]
   }));
 });
