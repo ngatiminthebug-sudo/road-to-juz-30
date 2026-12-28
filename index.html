@@ -97,7 +97,7 @@ import { calculateAssessment } from "./assessment.js";
 import { validateSessionRanges } from "./scoring.js";
 import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
 import { baselineRangeStatus } from "./baseline-verification.js";
-import { SURAHS, JUZ_RANGES, juzsForSurah, ayahBounds } from "./quran-data.js";
+import { SURAHS, JUZ_RANGES, juzsForSurah, ayahBounds, juzForRange } from "./quran-data.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
 const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
@@ -181,7 +181,7 @@ function wireQuranPicker(root){
   else{a.innerHTML='<option value="">Pilih ayat</option>';e.innerHTML='<option value="">Pilih ayat</option>';}
  }
  j.onchange=()=>refresh("juz");s.onchange=()=>refresh("surah");
- return {set(name,start,end,juz){const x=SURAHS.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!x)return;j.value=String(juz||juzsForSurah(x.number)[0]?.juz||"");refresh("juz");s.value=String(x.number);refresh("surah");a.value=String(start);e.value=String(end);},read(){const n=Number(s.value),z=Number(j.value);return {surahNo:n||null,surah:n?SURAHS[n-1].name:"",juz:z||null,start:Number(a.value),end:Number(e.value)};}};
+ return {set(name,start,end,juz){const x=SURAHS.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!x)return false;const selectedJuz=Number(juz)||juzForRange(x.number,start,end);if(!selectedJuz)return false;const bounds=ayahBounds(x.number,selectedJuz);if(Number(start)<bounds.start||Number(end)>bounds.end)return false;j.value=String(selectedJuz);refresh("juz");s.value=String(x.number);refresh("surah");a.value=String(start);e.value=String(end);return true;},read(){const n=Number(s.value),z=Number(j.value);return {surahNo:n||null,surah:n?SURAHS[n-1].name:"",juz:z||null,start:Number(a.value),end:Number(e.value)};}};
 }
 
 function addBaselineRange(){
@@ -207,7 +207,11 @@ function startBaselineVerification(id,index){
  $("ranges").innerHTML="";
  addRange();
  const card=document.querySelector(".range");
- card._quran.set(range.surah,range.start,range.end,range.juz);
+ if(!card._quran.set(range.surah,range.start,range.end,range.juz)){
+  pendingBaselineVerification=null;
+  msg("entryMsg","Rentang baseline lama ini melintasi batas Juz atau belum cocok dengan pembagian Juz. Data tetap aman; verifikasi rentang ini perlu dipisah menjadi bagian per Juz terlebih dahulu.","error");
+  return;
+ }
  $("notes").value="Verifikasi hafalan awal.";
  tab("entry");
  msg("entryMsg","Mode verifikasi hafalan awal: nilai rentang ini akan dicatat sebagai percobaan baru.","muted");
