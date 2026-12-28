@@ -69,7 +69,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div><label>Santri</label><select id="student"></select></div>
 <div><label>Jenis aktivitas</label><select id="kind"><option value="new">Hafalan baru (setoran)</option><option value="murajaah">Murajaah</option></select></div>
 <div><label>Tanggal</label><input id="date" type="date"></div>
-<div><label>Penilaian</label><select id="grade"><option value="Mumtaz">ممتاز — Mumtaz</option><option value="Jayyid Jiddan">جيد جداً — Jayyid Jiddan</option><option value="Jayyid">جيد — Jayyid</option><option value="Maqbul">مقبول — Maqbul</option><option value="Dhaif">ضعيف — Dhaif</option></select></div>
+<div id="murajaahGradeWrap" class="hidden"><label>Penilaian murajaah</label><select id="grade"><option value="Mumtaz">ممتاز — Mumtaz</option><option value="Jayyid Jiddan">جيد جداً — Jayyid Jiddan</option><option value="Jayyid">جيد — Jayyid</option><option value="Maqbul">مقبول — Maqbul</option><option value="Dhaif">ضعيف — Dhaif</option></select><small class="muted">Penilaian kualitatif murajaah dicatat terpisah dan tidak mengubah nilai setoran hafalan baru.</small></div>
 </div>
 <div class="notice" style="margin:12px 0">Satu sesi hanya boleh untuk satu surah. Anda boleh menambahkan beberapa rentang ayat yang tidak berurutan dalam surah yang sama; setiap rentang dinilai terpisah.</div>
 <div id="ranges"></div>
@@ -189,7 +189,7 @@ function addRange(){
  $("ranges").append(wrap);
 }
 $("addRange").onclick=addRange;addRange();
-$("kind").onchange=()=>{const isNew=$("kind").value==="new";document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));};
+$("kind").onchange=()=>{const isNew=$("kind").value==="new";document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));$("murajaahGradeWrap").classList.toggle("hidden",isNew);};
 $("saveActivity").onclick=async()=>{try{
  const sid=$("student").value;if(!sid)throw Error("Buat daftar santri terlebih dahulu.");
  const isNew=$("kind").value==="new";
@@ -206,12 +206,12 @@ $("saveActivity").onclick=async()=>{try{
    const result=calculateAssessment(input);
    return {...base,assessment:input,score:result.final,components:result.components,combined:result.gabungan,grade:result.predicate.label,passed:result.passed};
   }
-  return {...base,score:null,grade:"Belum dinilai",passed:null};
+  return {...base,score:null,grade:$("grade").value,assessmentType:"murajaah_kualitatif",passed:null};
  });
  validateSessionRanges(ranges);
  const st=students.find(s=>s.id===sid);
  const activityRef=doc(collection(db,"activities"));
- const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
+ const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):$("grade").value,assessmentType:isNew?"hafalan_baru":"murajaah_kualitatif",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
  const verification=pendingBaselineVerification?{...pendingBaselineVerification}:null;
  if(verification){
   if(!isNew||ranges.length!==1)throw Error("Verifikasi baseline harus berupa satu rentang hafalan baru.");
