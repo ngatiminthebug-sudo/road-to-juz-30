@@ -113,6 +113,11 @@ service cloud.firestore {
         && request.resource.data.grade is string
         && request.resource.data.passed is bool
         && request.resource.data.passed == (request.resource.data.score >= 80)
+        // A passing result has one canonical document ID per baseline range.
+        // Firestore create-only semantics then prevent a second passing record.
+        && (request.resource.data.passed
+          ? verificationId == "pass_" + request.resource.data.baselineId + "_" + string(request.resource.data.rangeIndex)
+          : verificationId != "pass_" + request.resource.data.baselineId + "_" + string(request.resource.data.rangeIndex))
         && request.resource.data.activityId is string
         && getAfter(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.studentId == request.resource.data.studentId
         && getAfter(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.createdBy == request.auth.uid
