@@ -204,3 +204,35 @@ test("activity assessment history is append-only for teacher and Super Admin", a
     await assertFails(deleteDoc(doc(db, "activities", "activity-existing")));
   }
 });
+
+test("role profiles are private and cannot be self-promoted or self-edited", async () => {
+  const studentUid = "student-profile-uid-00000001";
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "users", studentUid), {
+      role: "santri", active: true, studentId: "student-a"
+    });
+  });
+  const studentDb = env.authenticatedContext(studentUid).firestore();
+  await assertSucceeds(getDoc(doc(studentDb, "users", studentUid)));
+  await assertFails(getDoc(doc(studentDb, "users", teacherUid)));
+  await assertFails(updateDoc(doc(studentDb, "users", studentUid), { role: "pengajar" }));
+  await assertFails(setDoc(doc(studentDb, "users", "new-user"), { role: "super_admin", active: true }));
+});
+
+test("student accounts cannot write teaching records and inactive accounts are denied", async () => {
+  const studentUid = "student-write-uid-000000001";
+  const inactiveUid = "teacher-inactive-uid-000001";
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", studentUid), { role: "santri", active: true, studentId: "student-a" });
+    await setDoc(doc(db, "users", inactiveUid), { role: "pengajar", active: false });
+  });
+  const studentDb = env.authenticatedContext(studentUid).firestore();
+  await assertFails(setDoc(doc(studentDb, "activities", "student-write"), {
+    studentId: "student-a", createdBy: studentUid, kind: "new",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 2 }]
+  }));
+  const inactiveDb = env.authenticatedContext(inactiveUid).firestore();
+  await assertFails(getDoc(doc(inactiveDb, "students", "student-a")));
+  await assertFails(getDocs(collection(inactiveDb, "activities")));
+});
