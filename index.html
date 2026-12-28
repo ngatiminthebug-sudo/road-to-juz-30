@@ -259,7 +259,13 @@ $("saveActivity").onclick=async()=>{try{
   const source=baselines.find(item=>item.id===verification.id),sourceRange=source?.ranges?.[verification.index];
   if(!source||!sourceRange||source.studentId!==sid)throw Error("Data baseline tidak cocok. Buka ulang verifikasi dari riwayat baseline.");
   if(ranges[0].surah.toLocaleLowerCase("id-ID")!==String(sourceRange.surah).toLocaleLowerCase("id-ID")||ranges[0].start!==Number(sourceRange.start)||ranges[0].end!==Number(sourceRange.end))throw Error("Rentang verifikasi berubah. Gunakan rentang baseline yang dipilih.");
-  const verificationRef=doc(collection(db,"baseline_verifications"));
+  // Passing verification uses a deterministic document ID per baseline range.
+  // Firestore transaction conflict/retry makes a second device observe the first pass.
+  // Failed attempts keep auto IDs so every retry remains in append-only history.
+  const passed=ranges[0].passed===true;
+  const verificationRef=passed
+   ?doc(db,"baseline_verifications",`pass_${verification.id}_${verification.index}`)
+   :doc(collection(db,"baseline_verifications"));
   await runTransaction(db,async tx=>{
    const baselineRef=doc(db,"baselines",verification.id),baselineSnap=await tx.get(baselineRef);
    if(!baselineSnap.exists())throw Error("Dokumen baseline tidak ditemukan.");
@@ -267,8 +273,12 @@ $("saveActivity").onclick=async()=>{try{
    if(!target)throw Error("Rentang baseline tidak ditemukan. Muat ulang riwayat baseline.");
    const prior=baselineVerifications.filter(v=>v.baselineId===verification.id&&v.rangeIndex===verification.index);
    if(baselineRangeStatus(prior)==="verified"||target.status==="verified")throw Error("Rentang ini sudah terverifikasi. Muat ulang riwayat baseline.");
+   if(passed){
+    const existingPass=await tx.get(verificationRef);
+    if(existingPass.exists())throw Error("Rentang ini sudah terverifikasi dari perangkat lain. Muat ulang riwayat baseline.");
+   }
    tx.set(activityRef,activityData);
-   tx.set(verificationRef,{baselineId:verification.id,studentId:sid,rangeIndex:verification.index,surah:target.surah,start:Number(target.start),end:Number(target.end),activityId:activityRef.id,score:ranges[0].score,grade:ranges[0].grade,passed:ranges[0].passed===true,date:dateValue,createdBy:currentUser.uid,createdAt:serverTimestamp()});
+   tx.set(verificationRef,{baselineId:verification.id,studentId:sid,rangeIndex:verification.index,surah:target.surah,start:Number(target.start),end:Number(target.end),activityId:activityRef.id,score:ranges[0].score,grade:ranges[0].grade,passed,date:dateValue,createdBy:currentUser.uid,createdAt:serverTimestamp()});
   });
   pendingBaselineVerification=null;
  }else{
