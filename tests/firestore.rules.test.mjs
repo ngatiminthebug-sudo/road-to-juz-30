@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   initializeTestEnvironment, assertSucceeds, assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, runTransaction } from "firebase/firestore";
+import { doc, setDoc, updateDoc, deleteDoc, runTransaction, getDoc } from "firebase/firestore";
 
 const projectId = "road-to-juz-30-rules-test";
 const adminUid = "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
@@ -114,6 +114,14 @@ test("baseline and verification history are immutable to teacher and Super Admin
     await assertFails(deleteDoc(doc(db, "baselines", "baseline-a")));
     await assertFails(updateDoc(doc(db, "baseline_verifications", "verification-existing"), { score: 100 }));
     await assertFails(deleteDoc(doc(db, "baseline_verifications", "verification-existing")));
+  }
+});
+
+test("future modules remain inaccessible until their security model is implemented", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  for (const collectionName of ["attendance", "groups", "schedules", "targets", "murajaah", "certificates"]) {
+    await assertFails(getDoc(doc(db, collectionName, "restricted-record")));
+    await assertFails(setDoc(doc(db, collectionName, "restricted-record"), { studentId: "student-a" }));
   }
 });
 
