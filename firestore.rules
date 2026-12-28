@@ -143,9 +143,11 @@ service cloud.firestore {
       allow write: if superAdmin();
     }
 
-    // Deny access to all collections not explicitly listed above.
+    // Deny access to all collections not explicitly listed above. Super Admin
+    // permissions are granted explicitly per collection so immutable records
+    // cannot be reopened by this recursive match (Firestore allows are additive).
     match /{document=**} {
-      allow read, write: if superAdmin();
+      allow read, write: if false;
     }
   }
 }
