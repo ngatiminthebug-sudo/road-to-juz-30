@@ -23,3 +23,11 @@ export function ayahBounds(surahNo,juzNo){
  const lo=Math.max(base,j.start)-base+1,hi=Math.min(end,j.end)-base+1;
  return {start:lo,end:hi};
 }
+
+/** Return the Juz containing an entire ayah range, or null if it crosses a Juz boundary. */
+export function juzForRange(surahNo,start,end){
+ const base=SURAHS.slice(0,surahNo-1).reduce((n,x)=>n+x.ayahs,0);
+ const first=base+Number(start),last=base+Number(end);
+ const match=JUZ_RANGES.find(j=>j.start<=first&&j.end>=last);
+ return match?.juz ?? null;
+}
