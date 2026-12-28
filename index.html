@@ -97,6 +97,7 @@ import { calculateAssessment } from "./assessment.js";
 import { validateSessionRanges } from "./scoring.js";
 import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
 import { baselineRangeStatus } from "./baseline-verification.js";
+import { SURAHS, JUZ_RANGES, juzsForSurah, ayahBounds } from "./quran-data.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
 const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
@@ -167,16 +168,31 @@ renderHistory();renderReview();renderBaselineHistory();renderAccountList();}
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
 function gradeLabel(score){const n=Number(score);if(!Number.isFinite(n)||n<0||n>100)return "Nilai harus 0–100";if(n>=90)return "ممتاز — Mumtaz";if(n>=80)return "جيد جداً — Jayyid Jiddan";if(n>=70)return "جيد — Jayyid";if(n>=60)return "مقبول — Maqbul";return "ضعيف — Dhaif";}
+
+function wireQuranPicker(root){
+ const host=root.querySelector(".quran-picker");
+ host.innerHTML=`<div class="grid"><div><label>Juz</label><select class="q-juz"><option value="">Pilih Juz</option>${JUZ_RANGES.map(j=>`<option value="${j.juz}">Juz ${j.juz}</option>`).join("")}</select></div><div><label>Surah</label><select class="q-surah"><option value="">Pilih Surah</option>${SURAHS.map(x=>`<option value="${x.number}">${x.number}. ${x.name}</option>`).join("")}</select></div></div><div class="grid"><div><label>Ayat awal</label><select class="q-start" disabled><option value="">Pilih ayat</option></select></div><div><label>Ayat akhir</label><select class="q-end" disabled><option value="">Pilih ayat</option></select></div></div>`;
+ const j=host.querySelector(".q-juz"),s=host.querySelector(".q-surah"),a=host.querySelector(".q-start"),e=host.querySelector(".q-end");
+ function refresh(changed){let sn=Number(s.value),jn=Number(j.value);
+  if(changed==="juz"&&jn){const list=SURAHS.filter(x=>{const b=ayahBounds(x.number,jn);return b.end>=b.start}),old=s.value;s.innerHTML='<option value="">Pilih Surah</option>'+list.map(x=>`<option value="${x.number}">${x.number}. ${x.name}</option>`).join("");if(list.some(x=>String(x.number)===old))s.value=old;}
+  if(changed==="surah"&&sn){const list=juzsForSurah(sn),old=j.value;j.innerHTML='<option value="">Pilih Juz</option>'+list.map(x=>`<option value="${x.juz}">Juz ${x.juz}</option>`).join("");if(list.some(x=>String(x.juz)===old))j.value=old;}
+  sn=Number(s.value);jn=Number(j.value);const b=sn?ayahBounds(sn,jn):null,ok=!!(sn&&jn&&b&&b.end>=b.start);a.disabled=e.disabled=!ok;
+  if(ok){const v=Array.from({length:b.end-b.start+1},(_,i)=>b.start+i);a.innerHTML=v.map(n=>`<option value="${n}">${n}</option>`).join("");e.innerHTML=v.map(n=>`<option value="${n}">${n}</option>`).join("");e.value=String(b.end);}
+  else{a.innerHTML='<option value="">Pilih ayat</option>';e.innerHTML='<option value="">Pilih ayat</option>';}
+ }
+ j.onchange=()=>refresh("juz");s.onchange=()=>refresh("surah");
+ return {set(name,start,end,juz){const x=SURAHS.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!x)return;j.value=String(juz||juzsForSurah(x.number)[0]?.juz||"");refresh("juz");s.value=String(x.number);refresh("surah");a.value=String(start);e.value=String(end);},read(){const n=Number(s.value),z=Number(j.value);return {surahNo:n||null,surah:n?SURAHS[n-1].name:"",juz:z||null,start:Number(a.value),end:Number(e.value)};}};
+}
+
 function addBaselineRange(){
  const w=document.createElement("div");w.className="card baseline-range";w.style.margin="10px 0";
  w.innerHTML=`<div class="row" style="justify-content:space-between"><b>Rentang hafalan awal</b><button type="button" class="danger remove">Hapus</button></div>
- <label>Nama surah</label><input class="b-surah" placeholder="Contoh: Al-Baqarah">
- <div class="grid"><div><label>Ayat awal</label><input class="b-start" type="number" min="1" placeholder="1"></div><div><label>Ayat akhir</label><input class="b-end" type="number" min="1" placeholder="5"></div></div>
+ <div class="quran-picker"></div>
  <p class="muted">Status setelah disimpan: Hafalan awal — belum diverifikasi.</p>`;
- w.querySelector(".remove").onclick=()=>w.remove();$("baselineRanges").append(w);
+ w.querySelector(".remove").onclick=()=>w.remove();$("baselineRanges").append(w);w._quran=wireQuranPicker(w);
 }
 $("addBaselineRange").onclick=addBaselineRange;addBaselineRange();
-$("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const st=students.find(s=>s.id===sid);if(!st)throw Error("Data santri tidak ditemukan. Muat ulang daftar santri.");if(st.active===false)throw Error("Santri nonaktif tidak dapat dibuatkan baseline baru.");const baselineDate=$("baselineDate").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(baselineDate)||Number.isNaN(Date.parse(baselineDate+"T00:00:00")))throw Error("Tanggal pendataan baseline tidak valid.");const ranges=[...document.querySelectorAll(".baseline-range")].map((r,i)=>({rangeKey:`range_${i}`,surah:r.querySelector(".b-surah").value.trim(),start:Number(r.querySelector(".b-start").value),end:Number(r.querySelector(".b-end").value)}));if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID")+"|"+r.start+"|"+r.end)).size!==ranges.length)throw Error("Rentang hafalan awal yang sama tidak boleh dimasukkan dua kali.");for(let i=0;i<ranges.length;i++)for(let j=i+1;j<ranges.length;j++){const a=ranges[i],b=ranges[j];if(a.surah.toLocaleLowerCase("id-ID")===b.surah.toLocaleLowerCase("id-ID")&&a.start<=b.end&&b.start<=a.end)throw Error("Rentang hafalan awal pada surah yang sama tidak boleh tumpang tindih.");}await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:baselineDate,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
+$("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const st=students.find(s=>s.id===sid);if(!st)throw Error("Data santri tidak ditemukan. Muat ulang daftar santri.");if(st.active===false)throw Error("Santri nonaktif tidak dapat dibuatkan baseline baru.");const baselineDate=$("baselineDate").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(baselineDate)||Number.isNaN(Date.parse(baselineDate+"T00:00:00")))throw Error("Tanggal pendataan baseline tidak valid.");const ranges=[...document.querySelectorAll(".baseline-range")].map((r,i)=>({rangeKey:`range_${i}`,...r._quran.read()}));if(!ranges.length||ranges.some(r=>!r.surahNo||!r.juz||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID")+"|"+r.start+"|"+r.end)).size!==ranges.length)throw Error("Rentang hafalan awal yang sama tidak boleh dimasukkan dua kali.");for(let i=0;i<ranges.length;i++)for(let j=i+1;j<ranges.length;j++){const a=ranges[i],b=ranges[j];if(a.surah.toLocaleLowerCase("id-ID")===b.surah.toLocaleLowerCase("id-ID")&&a.start<=b.end&&b.start<=a.end)throw Error("Rentang hafalan awal pada surah yang sama tidak boleh tumpang tindih.");}await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:baselineDate,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
 function renderBaselineHistory(){
  const rows=baselines;
  $("baselineHistory").innerHTML=rows.length?`<div class="list">${rows.map(b=>`<div class="card"><b>${esc(b.studentName)} · ${esc(b.date)}</b><div class="muted">${esc(b.notes||"Tanpa catatan")}</div>${(b.ranges||[]).map((r,i)=>{const attempts=baselineVerifications.filter(v=>v.baselineId===b.id&&v.rangeIndex===i);const status=baselineRangeStatus(attempts);const legacyVerified=r.status==="verified";const verified=status==="verified"||legacyVerified;return `<div class="person" style="margin-top:8px"><div><strong>${esc(r.surah)} ${r.start}–${r.end}</strong><span class="pill ${verified?"":"yellow"}">${verified?"Terverifikasi":"Belum diverifikasi"}</span><div class="muted">${attempts.length} percobaan verifikasi</div>${attempts.map(v=>`<div class="muted">${esc(v.date)} · ${v.score}/100 · ${esc(v.grade||"")} · ${v.passed?"Lulus":"Belum lulus"}</div>`).join("")}${attempts.length===0&&r.score!=null?`<div class="muted">Catatan lama: ${r.score}/100 · ${esc(r.grade||"")}</div>`:""}</div>${verified?"":`<button data-verify-baseline="${esc(b.id)}" data-verify-index="${i}">Verifikasi rentang</button>`}</div>`}).join("")}</div>`).join("")}</div>`:'<p class="muted">Belum ada baseline yang dicatat.</p>';
@@ -191,9 +207,7 @@ function startBaselineVerification(id,index){
  $("ranges").innerHTML="";
  addRange();
  const card=document.querySelector(".range");
- card.querySelector(".surah").value=range.surah;
- card.querySelector(".start").value=range.start;
- card.querySelector(".end").value=range.end;
+ card._quran.set(range.surah,range.start,range.end,range.juz);
  $("notes").value="Verifikasi hafalan awal.";
  tab("entry");
  msg("entryMsg","Mode verifikasi hafalan awal: nilai rentang ini akan dicatat sebagai percobaan baru.","muted");
@@ -211,10 +225,9 @@ function addErrorRow(host){
 function addRange(){
  const wrap=document.createElement("div");wrap.className="card range";wrap.style.margin="10px 0";
  wrap.innerHTML=`<div class="row" style="justify-content:space-between"><b>Rentang ayat</b><button type="button" class="danger remove">Hapus</button></div>
- <label>Nama surah</label><input class="surah" placeholder="Contoh: Al-Baqarah">
- <div class="grid"><div><label>Ayat awal</label><input class="start" type="number" min="1" placeholder="1"></div><div><label>Ayat akhir</label><input class="end" type="number" min="1" placeholder="5"></div></div>
+ <div class="quran-picker"></div>
  <div class="assessment-fields"></div><div class="muted range-result" style="margin-top:8px">Hasil penilaian akan dihitung otomatis.</div>`;
- wrap.querySelector(".remove").onclick=()=>wrap.remove();
+ wrap.querySelector(".remove").onclick=()=>wrap.remove();wrap._quran=wireQuranPicker(wrap);
  const host=wrap.querySelector(".assessment-fields");
  ASSESSMENT_FIELDS.forEach(([key,label])=>{
   const block=document.createElement("div");block.className="card component";block.dataset.component=key;block.style.marginTop="10px";
@@ -236,7 +249,7 @@ $("saveActivity").onclick=async()=>{try{
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)||Number.isNaN(Date.parse(dateValue+"T00:00:00")))throw Error("Tanggal aktivitas tidak valid.");
  const isNew=$("kind").value==="new";
  const ranges=[...document.querySelectorAll(".range")].map(r=>{
-  const base={surah:r.querySelector(".surah").value.trim(),start:Number(r.querySelector(".start").value),end:Number(r.querySelector(".end").value)};
+  const base=r._quran.read();if(!base.surahNo||!base.juz||!Number.isInteger(base.start)||!Number.isInteger(base.end)||base.end<base.start)throw Error("Pilih Juz, Surah, dan rentang ayat dengan benar.");
   if(isNew){
    const input={};
    r.querySelectorAll(".component").forEach(block=>{
