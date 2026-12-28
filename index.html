@@ -191,7 +191,12 @@ function addRange(){
 $("addRange").onclick=addRange;addRange();
 $("kind").onchange=()=>{const isNew=$("kind").value==="new";document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));$("murajaahGradeWrap").classList.toggle("hidden",isNew);};
 $("saveActivity").onclick=async()=>{try{
- const sid=$("student").value;if(!sid)throw Error("Buat daftar santri terlebih dahulu.");
+ const sid=$("student").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");
+ const st=students.find(s=>s.id===sid);
+ if(!st)throw Error("Data santri tidak ditemukan. Muat ulang daftar santri.");
+ if(st.active===false)throw Error("Santri nonaktif tidak dapat menerima setoran baru.");
+ const dateValue=$("date").value;
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)||Number.isNaN(Date.parse(dateValue+"T00:00:00")))throw Error("Tanggal aktivitas tidak valid.");
  const isNew=$("kind").value==="new";
  const ranges=[...document.querySelectorAll(".range")].map(r=>{
   const base={surah:r.querySelector(".surah").value.trim(),start:Number(r.querySelector(".start").value),end:Number(r.querySelector(".end").value)};
@@ -209,9 +214,8 @@ $("saveActivity").onclick=async()=>{try{
   return {...base,score:null,grade:$("grade").value,assessmentType:"murajaah_kualitatif",passed:null};
  });
  validateSessionRanges(ranges);
- const st=students.find(s=>s.id===sid);
  const activityRef=doc(collection(db,"activities"));
- const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):$("grade").value,assessmentType:isNew?"hafalan_baru":"murajaah_kualitatif",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
+ const activityData={studentId:sid,studentName:st.name,kind:$("kind").value,date:dateValue,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):$("grade").value,assessmentType:isNew?"hafalan_baru":"murajaah_kualitatif",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()};
  const verification=pendingBaselineVerification?{...pendingBaselineVerification}:null;
  if(verification){
   if(!isNew||ranges.length!==1)throw Error("Verifikasi baseline harus berupa satu rentang hafalan baru.");
