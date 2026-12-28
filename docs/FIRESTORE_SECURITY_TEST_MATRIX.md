@@ -28,7 +28,7 @@ These rules are a draft and must be exercised in the Firebase Emulator before de
 ## Important implementation notes
 
 - Student list queries and student activity/baseline queries must include a `studentId` equality constraint. Firestore Rules are not filters.
-- The current student portal is not implemented; do not enable student access in production yet.
+- The read-only student portal is implemented in the development branch. It queries activities, baselines, and verification attempts with a `studentId` equality constraint; verify the live Firebase indexes and real-account login before production enablement.
 - The current activity UI writes to `activities`; the separate `murajaah` collection is not used by that form.
 - Baseline snapshots are immutable. Verification attempts are append-only documents in `baseline_verifications` and are written atomically with their assessment activity; confirm this transaction under teacher and Super Admin emulator identities.
-- Do not deploy `firestore.rules` until all cases above pass in the Firebase Emulator and the app's real queries have been checked.
+- Do not deploy `firestore.rules` until all cases above pass in the Firebase Emulator and the app's real queries have been checked. Student login remains a pre-release verification item until tested with a real provisioned account.
