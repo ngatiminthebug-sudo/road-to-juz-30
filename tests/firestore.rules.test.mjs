@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   initializeTestEnvironment, assertSucceeds, assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, runTransaction, getDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc, deleteDoc, runTransaction, getDoc, getDocs, query, where } from "firebase/firestore";
 
 const projectId = "road-to-juz-30-rules-test";
 const adminUid = "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
@@ -163,6 +163,22 @@ test("student can read only their own student, activity, baseline and verificati
   await assertSucceeds(getDoc(doc(db, "baseline_verifications", "verification-existing")));
   await assertFails(getDoc(doc(db, "baselines", "baseline-foreign")));
   await assertFails(getDoc(doc(db, "baseline_verifications", "verification-foreign")));
+});
+
+test("student collection queries must be constrained to the linked studentId", async () => {
+  const studentUid = "student-query-uid-000000001";
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "users", studentUid), {
+      role: "santri", active: true, studentId: "student-a"
+    });
+  });
+  const db = env.authenticatedContext(studentUid).firestore();
+  await assertSucceeds(getDocs(query(collection(db, "activities"), where("studentId", "==", "student-a"))));
+  await assertSucceeds(getDocs(query(collection(db, "baselines"), where("studentId", "==", "student-a"))));
+  await assertSucceeds(getDocs(query(collection(db, "baseline_verifications"), where("studentId", "==", "student-a"))));
+  await assertFails(getDocs(collection(db, "activities")));
+  await assertFails(getDocs(collection(db, "baselines")));
+  await assertFails(getDocs(collection(db, "baseline_verifications")));
 });
 
 test("teacher cannot create malformed activities or records for a missing student", async () => {
