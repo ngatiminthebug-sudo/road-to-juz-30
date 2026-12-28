@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   initializeTestEnvironment, assertSucceeds, assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, runTransaction, getDoc, getDocs, query, where } from "firebase/firestore";
+import { doc, collection, setDoc, updateDoc, deleteDoc, runTransaction, getDoc, getDocs, query, where } from "firebase/firestore";
 
 const projectId = "road-to-juz-30-rules-test";
 const adminUid = "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
