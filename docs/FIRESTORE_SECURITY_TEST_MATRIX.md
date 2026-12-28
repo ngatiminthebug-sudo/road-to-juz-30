@@ -7,8 +7,11 @@ These rules are a draft and must be exercised in the Firebase Emulator before de
 | Unauthenticated | Read or write any app collection | Denied |
 | Super Admin | Manage users, students, activities, baselines and backup data | Allowed |
 | Active Pengajar | Read/manage students; create valid activities and baselines | Allowed |
+| Active Pengajar | Update only student name, active status, or updatedAt | Allowed |
+| Active Pengajar | Change protected student fields or delete a student document | Denied |
 | Active Pengajar | Create activity with unknown kind, empty ranges, or nonexistent studentId | Denied |
 | Active Pengajar | Create activity with createdBy set to another UID | Denied |
+| Active Pengajar | Create baseline with empty ranges, invalid studentId, or wrong creator | Denied |
 | Active Pengajar | Delete activity or baseline | Denied |
 | Santri | Read own student document and records constrained to own studentId | Allowed |
 | Santri | Read another santri's records or write any record | Denied |
