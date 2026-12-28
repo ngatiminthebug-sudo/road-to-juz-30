@@ -19,5 +19,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
       - name: Run unit tests
-        run: node --test tests/*.test.mjs
+        run: npm test
+      - name: Run Firestore Emulator security tests
+        run: npm run test:rules
