@@ -55,22 +55,29 @@ service cloud.firestore {
     match /students/{studentId} {
       allow read: if superAdmin() || teacher()
         || (student() && profile().studentId == studentId);
-      allow create, update, delete: if superAdmin() || teacher();
+      allow create: if canManageTeaching()
+        && request.resource.data.name is string
+        && request.resource.data.active is bool;
+      // Student document IDs are immutable. Teachers may only rename or
+      // activate/deactivate; permanent deletion is reserved for Super Admin.
+      allow update: if superAdmin()
+        || (teacher()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["name", "active", "updatedAt"])
+          && request.resource.data.name is string
+          && request.resource.data.active is bool);
+      allow delete: if superAdmin();
     }
 
     match /activities/{activityId} {
       allow read: if superAdmin() || teacher() || ownsStudentRecord();
-      allow create: if canManageTeaching()
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.studentId is string;
+      allow create: if validActivityCreate();
       allow update, delete: if superAdmin();
     }
 
     match /baselines/{baselineId} {
       allow read: if superAdmin() || teacher() || ownsStudentRecord();
-      allow create: if canManageTeaching()
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.studentId is string;
+      allow create: if validBaselineCreate();
       allow update: if canManageTeaching()
         && request.resource.data.studentId == resource.data.studentId
         && request.resource.data.createdBy == resource.data.createdBy;
