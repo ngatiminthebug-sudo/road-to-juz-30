@@ -42,4 +42,12 @@ test("session can contain multiple ranges but only one surah", () => {
     {surah:"Al-Baqarah",start:1,end:10},
     {surah:"Ali Imran",start:1,end:5}
   ]), /satu surah/);
+  assert.throws(() => validateSessionRanges([
+    {surah:"Al-Baqarah",start:1,end:10},
+    {surah:"Al-Baqarah",start:10,end:20}
+  ]), /tumpang tindih/);
+  assert.throws(() => validateSessionRanges([
+    {surah:"Al-Baqarah",start:1,end:10},
+    {surah:"Al-Baqarah",start:1,end:10}
+  ]), /tumpang tindih/);
 });
