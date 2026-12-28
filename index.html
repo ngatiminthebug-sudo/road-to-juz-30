@@ -70,6 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { calculateAssessment } from "./assessment.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
 const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
@@ -103,9 +104,57 @@ $("addBaselineRange").onclick=addBaselineRange;addBaselineRange();
 $("saveBaseline").onclick=async()=>{try{const sid=$("baselineStudent").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");const ranges=[...document.querySelectorAll(".baseline-range")].map(r=>{const score=Number(r.querySelector(".b-score").value);return {surah:r.querySelector(".b-surah").value.trim(),start:Number(r.querySelector(".b-start").value),end:Number(r.querySelector(".b-end").value),score,grade:gradeLabel(score)}});if(!ranges.length||ranges.some(r=>!r.surah||!r.start||!r.end||r.end<r.start||!Number.isInteger(r.score)||r.score<0||r.score>100))throw Error("Lengkapi nama surah, rentang ayat, dan nilai 0–100 dengan benar.");const st=students.find(s=>s.id===sid);await addDoc(collection(db,"baselines"),{studentId:sid,studentName:st.name,date:$("baselineDate").value,status:"unverified",ranges,notes:$("baselineNotes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("baselineNotes").value="";$("baselineRanges").innerHTML="";addBaselineRange();msg("baselineMsg","Baseline berhasil disimpan.","success");await refresh();}catch(e){msg("baselineMsg",friendly(e),"error")}};
 function renderBaselineHistory(){const rows=baselines;$("baselineHistory").innerHTML=rows.length?`<table><thead><tr><th>Tanggal</th><th>Santri</th><th>Rentang & nilai</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${rows.map(b=>`<tr><td>${esc(b.date)}</td><td>${esc(b.studentName)}</td><td>${(b.ranges||[]).map(r=>`${esc(r.surah)} ${r.start}–${r.end} · ${r.score}/100 · ${esc(r.grade)}`).join("<br>")}</td><td><span class="pill yellow">${b.status==="verified"?"Terverifikasi":"Belum diverifikasi"}</span></td><td>${esc(b.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Belum ada baseline yang dicatat.</p>';}
 
-function addRange(){const wrap=document.createElement("div");wrap.className="card range";wrap.style.margin="10px 0";wrap.innerHTML=`<div class="row" style="justify-content:space-between"><b>Rentang ayat</b><button type="button" class="danger remove">Hapus</button></div><label>Nama surah</label><input class="surah" placeholder="Contoh: Al-Baqarah"><div class="grid"><div><label>Ayat awal</label><input class="start" type="number" min="1" placeholder="1"></div><div><label>Ayat akhir</label><input class="end" type="number" min="1" placeholder="5"></div></div><label>Nilai kualitas (0–100)</label><input class="score" type="number" min="0" max="100" step="1" placeholder="Contoh: 85"><p class="muted score-label">Kategori: masukkan nilai untuk melihat kategori.</p>`;wrap.querySelector(".remove").onclick=()=>wrap.remove();wrap.querySelector(".score").oninput=e=>{wrap.querySelector(".score-label").textContent="Kategori: "+gradeLabel(e.target.value)};$("ranges").append(wrap)}
+const ASSESSMENT_FIELDS=[
+  ["kelancaran","Kelancaran hafalan"],["makhraj","Makhraj"],["sifat","Sifat huruf"],
+  ["madThabii","Mad thabi'i"],["pendukung","Tajwid pendukung"]
+];
+function addErrorRow(host){
+  const row=document.createElement("div");row.className="row error-row";row.style.margin="6px 0";
+  row.innerHTML=`<select class="severity"><option value="ringan">Ringan (1)</option><option value="sedang">Sedang (2)</option><option value="berat">Berat (3)</option></select><select class="correction"><option value="mandiri">Koreksi sendiri (0×)</option><option value="isyarat">Setelah isyarat (1×)</option><option value="tanpa_koreksi">Lanjut tanpa koreksi (1,5×)</option><option value="bantuan">Setelah bantuan (2×)</option></select><button type="button" class="danger">Hapus</button>`;
+  row.querySelector("button").onclick=()=>row.remove();host.append(row);
+}
+function addRange(){
+ const wrap=document.createElement("div");wrap.className="card range";wrap.style.margin="10px 0";
+ wrap.innerHTML=`<div class="row" style="justify-content:space-between"><b>Rentang ayat</b><button type="button" class="danger remove">Hapus</button></div>
+ <label>Nama surah</label><input class="surah" placeholder="Contoh: Al-Baqarah">
+ <div class="grid"><div><label>Ayat awal</label><input class="start" type="number" min="1" placeholder="1"></div><div><label>Ayat akhir</label><input class="end" type="number" min="1" placeholder="5"></div></div>
+ <div class="assessment-fields"></div><div class="muted range-result" style="margin-top:8px">Hasil penilaian akan dihitung otomatis.</div>`;
+ wrap.querySelector(".remove").onclick=()=>wrap.remove();
+ const host=wrap.querySelector(".assessment-fields");
+ ASSESSMENT_FIELDS.forEach(([key,label])=>{
+  const block=document.createElement("div");block.className="card component";block.dataset.component=key;block.style.marginTop="10px";
+  block.innerHTML=`<b>${label}</b><label>Jumlah kesempatan</label><input class="opportunities" type="number" min="0" step="1" placeholder="Jumlah kesempatan">
+   <div class="error-list"></div><button type="button" class="secondary add-error">+ Catat kesalahan</button>`;
+  block.querySelector(".add-error").onclick=()=>addErrorRow(block.querySelector(".error-list"));host.append(block);
+ });
+ $("ranges").append(wrap);
+}
 $("addRange").onclick=addRange;addRange();
-$("saveActivity").onclick=async()=>{try{const sid=$("student").value;if(!sid)throw Error("Buat daftar santri terlebih dahulu.");const ranges=[...document.querySelectorAll(".range")].map(r=>({surah:r.querySelector(".surah").value.trim(),start:Number(r.querySelector(".start").value),end:Number(r.querySelector(".end").value),score:Number(r.querySelector(".score").value),grade:gradeLabel(r.querySelector(".score").value)}));if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID"))).size>1)throw Error("Satu sesi hanya boleh memuat satu surah. Pisahkan setoran untuk surah lain.");if(!ranges.length||ranges.some(r=>!r.surah||!r.start||!r.end||r.end<r.start||!Number.isInteger(r.score)||r.score<0||r.score>100))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");const st=students.find(s=>s.id===sid);await addDoc(collection(db,"activities"),{studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:ranges.length===1?ranges[0].grade:"Nilai per rentang",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});$("notes").value="";$("ranges").innerHTML="";addRange();msg("entryMsg","Aktivitas berhasil disimpan.","success");await refresh()}catch(e){msg("entryMsg",friendly(e),"error")}};
+$("kind").onchange=()=>{const isNew=$("kind").value==="new";document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));};
+$("saveActivity").onclick=async()=>{try{
+ const sid=$("student").value;if(!sid)throw Error("Buat daftar santri terlebih dahulu.");
+ const isNew=$("kind").value==="new";
+ const ranges=[...document.querySelectorAll(".range")].map(r=>{
+  const base={surah:r.querySelector(".surah").value.trim(),start:Number(r.querySelector(".start").value),end:Number(r.querySelector(".end").value)};
+  if(isNew){
+   const input={};
+   r.querySelectorAll(".component").forEach(block=>{
+    const opportunities=Number(block.querySelector(".opportunities").value);
+    if(block.querySelector(".opportunities").value.trim()===""||!Number.isInteger(opportunities)||opportunities<0)throw Error("Isi jumlah kesempatan dengan bilangan bulat untuk semua komponen.");
+    const errors=[...block.querySelectorAll(".error-row")].map(row=>({severity:row.querySelector(".severity").value,correction:row.querySelector(".correction").value}));
+    input[block.dataset.component]={opportunities,errors};
+   });
+   const result=calculateAssessment(input);
+   return {...base,assessment:input,score:result.final,components:result.components,combined:result.gabungan,grade:result.predicate.label,passed:result.passed};
+  }
+  return {...base,score:null,grade:"Belum dinilai",passed:null};
+ });
+ if(new Set(ranges.map(r=>r.surah.toLocaleLowerCase("id-ID"))).size>1)throw Error("Satu sesi hanya boleh memuat satu surah. Pisahkan setoran untuk surah lain.");
+ if(!ranges.length||ranges.some(r=>!r.surah||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<1||r.end<r.start))throw Error("Lengkapi nama surah dan rentang ayat dengan benar.");
+ const st=students.find(s=>s.id===sid);
+ await addDoc(collection(db,"activities"),{studentId:sid,studentName:st.name,kind:$("kind").value,date:$("date").value,ranges,grade:isNew?(ranges.length===1?ranges[0].grade:"Nilai per rentang"):"Murajaah — penilaian terpisah",notes:$("notes").value.trim(),createdBy:currentUser.uid,createdAt:serverTimestamp()});
+ $("notes").value="";$("ranges").innerHTML="";addRange();msg("entryMsg","Aktivitas berhasil disimpan.","success");await refresh();
+}catch(e){msg("entryMsg",friendly(e),"error")}};
 $("refreshHistory").onclick=refresh;$("historyFilter").onchange=renderHistory;
 function renderHistory(){let arr=activities.filter(a=>$("historyFilter").value==="all"||a.kind===$("historyFilter").value);$("historyTable").innerHTML=arr.length?`<table><thead><tr><th>Tanggal</th><th>Santri</th><th>Jenis</th><th>Rentang & nilai</th></tr></thead><tbody>${arr.map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(a.studentName)}</td><td>${a.kind==="new"?"Hafalan baru":"Murajaah"}</td><td>${(a.ranges||[]).map(r=>`${esc(r.surah)} ${r.start}–${r.end} · ${esc(r.grade)}`).join("<br>")}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Belum ada riwayat aktivitas.</p>'}
 function renderReview(){const last={};activities.filter(a=>a.kind==="murajaah").forEach(a=>(a.ranges||[]).forEach(r=>{let k=a.studentId+"|"+r.surah+"|"+r.start+"|"+r.end;if(!last[k]||a.date>last[k].date)last[k]={...r,date:a.date,name:a.studentName}}));let rows=Object.values(last).map(r=>{let days=Math.floor((new Date(today)-new Date(r.date))/86400000),status=days<=7?"Hijau":days<=14?"Kuning":"Merah";return {...r,days,status}}).sort((a,b)=>b.days-a.days);$("dueCount").textContent=rows.filter(r=>r.days>7).length;$("reviewList").innerHTML=rows.length?rows.map(r=>`<div class="person"><div><strong>${esc(r.name)} · ${esc(r.surah)} ${r.start}–${r.end}</strong><span class="muted">Terakhir: ${r.date} · ${r.days} hari lalu</span></div><span class="pill ${r.status==="Merah"?"red":r.status==="Kuning"?"yellow":""}">${r.status}</span></div>`).join(""):'<p class="muted">Belum ada riwayat murajaah untuk dihitung.</p>'}
