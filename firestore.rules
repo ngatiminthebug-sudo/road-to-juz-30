@@ -20,6 +20,27 @@ service cloud.firestore {
         && profile().studentId is string;
     }
     function canManageTeaching() { return superAdmin() || teacher(); }
+    function validStudentId(studentId) {
+      return studentId is string
+        && exists(/databases/$(database)/documents/students/$(studentId));
+    }
+    function validActivityCreate() {
+      return canManageTeaching()
+        && request.resource.data.createdBy == request.auth.uid
+        && validStudentId(request.resource.data.studentId)
+        && request.resource.data.kind in ["new", "murajaah"]
+        && request.resource.data.date is string
+        && request.resource.data.ranges is list
+        && request.resource.data.ranges.size() > 0;
+    }
+    function validBaselineCreate() {
+      return canManageTeaching()
+        && request.resource.data.createdBy == request.auth.uid
+        && validStudentId(request.resource.data.studentId)
+        && request.resource.data.date is string
+        && request.resource.data.ranges is list
+        && request.resource.data.ranges.size() > 0;
+    }
     function ownsStudentRecord() {
       return student() && resource.data.studentId == profile().studentId;
     }
