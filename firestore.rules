@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return signedIn()
+        && request.auth.uid == "lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
+    }
+
+    // Until role-based access is implemented and tested, keep all existing
+    // collections restricted to the known administrator account.
+    match /{document=**} {
+      allow read, write: if isSuperAdmin();
+    }
+  }
+}
