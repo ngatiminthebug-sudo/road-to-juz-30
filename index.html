@@ -190,7 +190,8 @@ function addRange(){
  $("ranges").append(wrap);
 }
 $("addRange").onclick=addRange;addRange();
-$("kind").onchange=()=>{const isNew=$("kind").value==="new";document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));$("murajaahGradeWrap").classList.toggle("hidden",isNew);};
+$("kind").onchange=()=>{const isNew=$("kind").value==="new";if(!isNew&&pendingBaselineVerification){pendingBaselineVerification=null;msg("entryMsg","Mode verifikasi baseline dibatalkan karena jenis aktivitas diubah.","muted");}document.querySelectorAll(".assessment-fields").forEach(x=>x.classList.toggle("hidden",!isNew));document.querySelectorAll(".range-result").forEach(x=>x.classList.toggle("hidden",!isNew));$("murajaahGradeWrap").classList.toggle("hidden",isNew);};
+$("student").onchange=()=>{if(!pendingBaselineVerification)return;const source=baselines.find(item=>item.id===pendingBaselineVerification.id);if(source&&source.studentId!==$("student").value){pendingBaselineVerification=null;msg("entryMsg","Mode verifikasi baseline dibatalkan karena santri diganti.","muted");}};
 $("saveActivity").onclick=async()=>{try{
  const sid=$("student").value;if(!sid)throw Error("Pilih santri terlebih dahulu.");
  const st=students.find(s=>s.id===sid);
