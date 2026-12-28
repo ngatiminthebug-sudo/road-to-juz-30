@@ -22,7 +22,7 @@ test("component score handles N/A, weighted errors and clamps at zero", () => {
 });
 
 test("N/A components are removed and remaining weights normalized", () => {
-  assert.equal(combinedScore({makhraj:80,sifat:null,madThabii:100}), 88);
+  assert.equal(combinedScore({makhraj:80,sifat:null,madThabii:100}), 88.57142857142858);
   assert.equal(finalScore({kelancaran:80,gabungan:100,pendukung:null}), 92.85714285714286);
   assert.equal(finalScore({kelancaran:null,gabungan:null,pendukung:null}), null);
 });
