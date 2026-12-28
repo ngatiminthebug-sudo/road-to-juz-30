@@ -136,13 +136,14 @@ async function refreshStudentPortal(studentId){
  if(!studentSnap.exists())throw Error("Data santri yang terhubung tidak ditemukan.");
  const studentData=studentSnap.data();
  const [activitySnap,baselineSnap,verificationSnap]=await Promise.all([
-  getDocs(query(collection(db,"activities"),where("studentId","==",studentId),orderBy("date","desc"))),
-  getDocs(query(collection(db,"baselines"),where("studentId","==",studentId),orderBy("date","desc"))),
+  getDocs(query(collection(db,"activities"),where("studentId","==",studentId))),
+  getDocs(query(collection(db,"baselines"),where("studentId","==",studentId))),
   getDocs(query(collection(db,"baseline_verifications"),where("studentId","==",studentId)))
  ]);
  const mineActivities=activitySnap.docs.map(d=>({id:d.id,...d.data()}));
  const mineBaselines=baselineSnap.docs.map(d=>({id:d.id,...d.data()}));
  const mineVerifications=verificationSnap.docs.map(d=>({id:d.id,...d.data()}));
+ mineActivities.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));mineBaselines.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
  $("studentWelcome").textContent=studentData.name+" · Data hafalan pribadi";
  $("myActivityCount").textContent=mineActivities.length;
  $("myBaselineCount").textContent=mineBaselines.length;
