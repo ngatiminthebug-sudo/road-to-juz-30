@@ -69,14 +69,15 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { calculateAssessment } from "./assessment.js";
+import { normalizeRoleProfile, ROLES, canExportBackup } from "./roles.js";
 const firebaseConfig={apiKey:"AIzaSyA7xe6Tn1BgD9CVTgnm458k1cjDPQNUuTM",authDomain:"road-to-juz-30.firebaseapp.com",projectId:"road-to-juz-30",storageBucket:"road-to-juz-30.firebasestorage.app",messagingSenderId:"304204083386",appId:"1:304204083386:web:a9ea912edaa558a2611283"};
 const ADMIN_UID="lpmAuUbqnMa6ybkBMD5EbRKTOwg1";
 const names=["Keano","Wildan","Azka J","Alvaro","Ali","Restu","Arsya","Rafa","Rafi","Bintang","Affan","Thofan","Faiz","Dafa","Azka R","Farel","Tasya","Chayra","Dina","Ishmah","Ajeng","Zafira","Rezha","Tegar","Nando","Abid","Alvis","Panji","Althof","Hana","Qanita"];
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let currentUser=null,students=[],activities=[],baselines=[],pendingBaselineVerification=null;
+let currentUser=null,currentRole=null,students=[],activities=[],baselines=[],pendingBaselineVerification=null;
 const today=new Date().toISOString().slice(0,10);$("date").value=today;$("baselineDate").value=today;$("today").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 function msg(id,text,cls="muted"){ $(id).textContent=text;$(id).className=cls; }
 $("loginBtn").onclick=async()=>{try{msg("loginMsg","Sedang masuk…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);msg("loginMsg","Login berhasil","success")}catch(e){msg("loginMsg",friendly(e),"error")}};
@@ -84,8 +85,22 @@ $("resetBtn").onclick=async()=>{try{if(!$("email").value.trim())throw Error("Mas
 $("logoutBtn").onclick=()=>signOut(auth);
 function friendly(e){return ({ "auth/invalid-credential":"Email atau kata sandi salah.","auth/too-many-requests":"Terlalu banyak percobaan. Coba lagi nanti.","permission-denied":"Akses ditolak oleh Security Rules Firebase."})[e.code]||e.message||"Terjadi kesalahan."}
 onAuthStateChanged(auth,async u=>{if(!u){currentUser=null;$("login").classList.remove("hidden");$("app").classList.add("hidden");$("userBadge").textContent="";return}
-if(u.uid!==ADMIN_UID){await signOut(auth);msg("loginMsg","Akun ini tidak memiliki akses administrator.","error");return}
-currentUser=u;$("login").classList.add("hidden");$("app").classList.remove("hidden");$("userBadge").textContent=u.email||"Administrator";await refresh()});
+try{
+ if(u.uid===ADMIN_UID){currentRole={uid:u.uid,role:ROLES.SUPER_ADMIN,active:true,studentId:null};}
+ else{
+  const profileSnap=await getDoc(doc(db,"users",u.uid));
+  if(!profileSnap.exists())throw Error("Profil role belum dibuat oleh Super Admin.");
+  currentRole=normalizeRoleProfile(u.uid,profileSnap.data());
+ }
+ if(currentRole.role===ROLES.STUDENT)throw Error("Portal Santri belum tersedia. Akun sudah dikenali, tetapi akses aplikasi santri belum diaktifkan.");
+ if(![ROLES.SUPER_ADMIN,ROLES.TEACHER].includes(currentRole.role))throw Error("Role akun tidak memiliki akses.");
+ currentUser=u;$("login").classList.add("hidden");$("app").classList.remove("hidden");
+ $("userBadge").textContent=(u.email||"Pengguna")+" · "+(currentRole.role===ROLES.SUPER_ADMIN?"Super Admin":"Pengajar");
+ $("seedBtn").classList.toggle("hidden",currentRole.role!==ROLES.SUPER_ADMIN);
+ document.querySelector('[data-tab="backup"]').classList.toggle("hidden",!canExportBackup(currentRole.role));
+ await refresh();
+ }catch(e){currentRole=null;await signOut(auth);msg("loginMsg",friendly(e),"error");}
+});
 function tab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","baseline","entry","history","review","backup"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 async function refresh(){try{let s=await getDocs(collection(db,"students"));students=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));let a=await getDocs(query(collection(db,"activities"),orderBy("date","desc")));activities=a.docs.map(d=>({id:d.id,...d.data()}));let b=await getDocs(query(collection(db,"baselines"),orderBy("date","desc")));baselines=b.docs.map(d=>({id:d.id,...d.data()}));render();}catch(e){alert("Gagal memuat data: "+friendly(e))}}
