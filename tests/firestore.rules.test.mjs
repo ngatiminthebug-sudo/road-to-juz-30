@@ -129,3 +129,45 @@ test("unauthenticated user cannot read or write verification history", async () 
   const db = env.unauthenticatedContext().firestore();
   await assertFails(setDoc(doc(db, "baseline_verifications", "anonymous"), { passed: true }));
 });
+
+
+test("student can read only their own student, activity, baseline and verification records", async () => {
+  const studentUid = "student-login-uid-000000001";
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", studentUid), {
+      role: "santri", active: true, studentId: "student-a"
+    });
+  });
+  const db = env.authenticatedContext(studentUid).firestore();
+  await assertSucceeds(getDoc(doc(db, "students", "student-a")));
+  await assertFails(getDoc(doc(db, "students", "student-b")));
+  await assertSucceeds(getDoc(doc(db, "activities", "activity-existing")));
+  await assertFails(getDoc(doc(db, "activities", "activity-foreign")));
+  await assertSucceeds(getDoc(doc(db, "baselines", "baseline-a")));
+  await assertSucceeds(getDoc(doc(db, "baseline_verifications", "verification-existing")));
+});
+
+test("teacher cannot create malformed activities or records for a missing student", async () => {
+  const db = env.authenticatedContext(teacherUid).firestore();
+  await assertFails(setDoc(doc(db, "activities", "missing-student"), {
+    studentId: "not-a-student", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+  }));
+  await assertFails(setDoc(doc(db, "activities", "empty-ranges"), {
+    studentId: "student-a", createdBy: teacherUid, kind: "new",
+    date: "2026-12-28", ranges: []
+  }));
+  await assertFails(setDoc(doc(db, "activities", "bad-kind"), {
+    studentId: "student-a", createdBy: teacherUid, kind: "unknown",
+    date: "2026-12-28", ranges: [{ surah: "Al-Baqarah", start: 1, end: 10 }]
+  }));
+});
+
+test("activity assessment history is append-only for teacher and Super Admin", async () => {
+  for (const uid of [teacherUid, adminUid]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(updateDoc(doc(db, "activities", "activity-existing"), { notes: "edited" }));
+    await assertFails(deleteDoc(doc(db, "activities", "activity-existing")));
+  }
+});
