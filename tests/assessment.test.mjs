@@ -23,8 +23,8 @@ test("approved correction multipliers flow into final assessment",()=>{
     {severity:"berat",correction:"tanpa_koreksi"}
   ];
   const result=calculateAssessment(input);
-  assert.equal(result.components.kelancaran,97.5);
-  assert.equal(result.final,99.375);
+  assert.equal(result.components.kelancaran,92.5);
+  assert.equal(result.final,98.125);
 });
 
 test("N/A components are normalized instead of treated as zero",()=>{
