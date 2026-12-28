@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Uji Dropdown Al-Qur'an — Kemenag</title>
+<style>
+:root{color-scheme:light;--green:#174d3c;--line:#d8e2dc;--muted:#64736b;--bg:#f3f6f3}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#17231e;font:16px system-ui,sans-serif}
+header{background:var(--green);color:#fff;padding:18px 16px}header strong{display:block;font-size:18px}header small{opacity:.85}
+main{max-width:760px;margin:20px auto;padding:0 14px}.notice,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.notice{background:#fff8e8;border-color:#ead8a9;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}select{width:100%;min-height:48px;border:1px solid #b9c9bf;border-radius:10px;padding:10px;font:inherit;background:#fff;color:#17231e}
+select:disabled{background:#edf0ed;color:#7b8580}.muted{color:var(--muted);font-size:13px}.result{padding:12px;border-radius:10px;background:#edf5ef;margin-top:14px}
+button{border:0;border-radius:10px;padding:11px 14px;background:var(--green);color:white;font-weight:650;font-size:14px;margin-top:12px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><strong>ROAD TO JUZ 30 — UJI DROPDOWN</strong><small>Staging terpisah · Acuan Mushaf Standar Indonesia (Kemenag)</small></header>
+<main>
+<div class="notice"><b>HALAMAN PENGUJIAN — BUKAN APLIKASI PRODUKSI.</b><br>Data contoh saja. Halaman ini tidak terhubung ke Firebase, tidak menyimpan data, dan tidak mengubah profil atau catatan santri.</div>
+<section class="panel">
+<h2>Pilih Juz, Surah, dan Ayat</h2>
+<p class="muted">Pilih Juz atau Surah terlebih dahulu. Pilihan lainnya akan menyesuaikan.</p>
+<div class="grid">
+<div><label for="juz">Juz</label><select id="juz"><option value="">Pilih Juz</option></select></div>
+<div><label for="surah">Surah</label><select id="surah"><option value="">Pilih Surah</option></select></div>
+<div><label for="start">Ayat awal</label><select id="start" disabled><option value="">Pilih ayat</option></select></div>
+<div><label for="end">Ayat akhir</label><select id="end" disabled><option value="">Pilih ayat</option></select></div>
+</div>
+<div class="result" id="result" aria-live="polite">Belum ada rentang ayat yang dipilih.</div>
+<button id="reset" type="button">Kosongkan pilihan</button>
+</section>
+<section class="panel"><h3>Daftar pemeriksaan</h3><ul id="checks"><li>Memuat data Al-Qur'an…</li></ul><p class="muted">Jika ada pilihan yang tidak sesuai, kirim screenshot halaman ini beserta Juz/Surah yang dipilih.</p></section>
+</main>
+<script type="module">
+import {SURAHS,JUZ_RANGES,juzsForSurah,ayahBounds} from "./quran-data.js";
+const $=id=>document.getElementById(id),j=$("juz"),s=$("surah"),a=$("start"),e=$("end");
+const opts=(items,placeholder)=>'<option value="">'+placeholder+'</option>'+items.map(x=>'<option value="'+x.value+'">'+x.label+'</option>').join('');
+function fillJuz(items=JUZ_RANGES){j.innerHTML=opts(items.map(x=>({value:x.juz,label:"Juz "+x.juz})),"Pilih Juz")}
+function fillSurah(items=SURAHS){s.innerHTML=opts(items.map(x=>({value:x.number,label:x.number+". "+x.name})),"Pilih Surah")}
+function clearAyahs(){a.disabled=e.disabled=true;a.innerHTML=opts([],"Pilih ayat");e.innerHTML=opts([],"Pilih ayat");$("result").textContent="Pilih Juz dan Surah untuk menampilkan rentang ayat."}
+function sync(){
+ const sn=Number(s.value),jn=Number(j.value);
+ if(!sn||!jn){clearAyahs();return}
+ const b=ayahBounds(sn,jn);if(b.end<b.start){clearAyahs();return}
+ const values=Array.from({length:b.end-b.start+1},(_,i)=>i+b.start);
+ const html=opts(values.map(n=>({value:n,label:String(n)})),"Pilih ayat");
+ a.innerHTML=html;e.innerHTML=html;a.disabled=e.disabled=false;e.value=String(b.end);updateEnd();
+}
+function updateEnd(){const st=Number(a.value);[...e.options].forEach(o=>{if(o.value)o.disabled=Number(o.value)<st});if(Number(e.value)<st)e.value=String(st);updateResult()}
+function updateResult(){const sn=Number(s.value),jn=Number(j.value),st=Number(a.value),en=Number(e.value);if(sn&&jn&&st&&en){$("result").textContent="Juz "+jn+" · "+SURAHS[sn-1].name+" · Ayat "+st+"–"+en}else $("result").textContent="Belum ada rentang ayat yang dipilih."}
+fillJuz();fillSurah();clearAyahs();
+j.addEventListener("change",()=>{const old=s.value;const list=j.value?SURAHS.filter(x=>{const b=ayahBounds(x.number,Number(j.value));return b.start<=b.end}):SURAHS;fillSurah(list);if(list.some(x=>String(x.number)===old))s.value=old;sync()});
+s.addEventListener("change",()=>{const old=j.value;const list=s.value?juzsForSurah(Number(s.value)):JUZ_RANGES;fillJuz(list);if(list.some(x=>String(x.juz)===old))j.value=old;sync()});
+a.addEventListener("change",updateEnd);e.addEventListener("change",updateResult);
+$("reset").addEventListener("click",()=>{j.value="";s.value="";fillJuz();fillSurah();clearAyahs()});
+$("checks").innerHTML=[
+"Data 114 surah dimuat: "+SURAHS.length,
+"Data 30 Juz dimuat: "+JUZ_RANGES.length,
+"Jumlah ayat pada data: "+SURAHS.reduce((n,x)=>n+x.ayahs,0),
+"Dropdown ayat menyesuaikan irisan Juz dan Surah."
+].map(x=>"<li>"+x+"</li>").join("");
+</script></body></html>
