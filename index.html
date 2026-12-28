@@ -196,7 +196,7 @@ $("saveActivity").onclick=async()=>{try{
  if(!st)throw Error("Data santri tidak ditemukan. Muat ulang daftar santri.");
  if(st.active===false)throw Error("Santri nonaktif tidak dapat menerima setoran baru.");
  const dateValue=$("date").value;
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)||Number.isNaN(Date.parse(dateValue+"T00:00:00")))throw Error("Tanggal aktivitas tidak valid.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)||Number.isNaN(Date.parse(dateValue+"T00:00:00")))throw Error("Tanggal aktivitas tidak valid.");
  const isNew=$("kind").value==="new";
  const ranges=[...document.querySelectorAll(".range")].map(r=>{
   const base={surah:r.querySelector(".surah").value.trim(),start:Number(r.querySelector(".start").value),end:Number(r.querySelector(".end").value)};
