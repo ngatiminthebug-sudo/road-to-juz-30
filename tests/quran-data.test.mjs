@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { JUZ_STARTS, JUZ_RANGES, SURAHS, juzForRange, ayahBounds } from "../quran-data.js";
 
 const MSI_DIFFERENCES = [
-  [4, 3, 92], [7, 5, 83], [11, 9, 94], [14, 13, 1],
+  [4, 3, 92], [7, 5, 83], [11, 9, 94], [14, 15, 2],
   [20, 27, 60], [21, 29, 45], [23, 36, 22]
 ];
 
@@ -31,6 +31,8 @@ test("Juz and Surah ayah intersections use MSI boundaries", () => {
   assert.deepEqual(ayahBounds(3, 4), { start: 92, end: 200 });
   assert.deepEqual(ayahBounds(5, 7), { start: 83, end: 120 });
   assert.deepEqual(ayahBounds(9, 11), { start: 94, end: 129 });
+  assert.deepEqual(ayahBounds(15, 14), { start: 2, end: 99 });
+  assert.equal(juzForRange(15, 2, 99), 14);
   assert.equal(juzForRange(3, 92, 200), 4);
   assert.equal(juzForRange(3, 91, 93), null);
 });
